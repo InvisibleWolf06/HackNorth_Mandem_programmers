@@ -66,19 +66,25 @@ def inject_css(t: dict, big: bool, dim: float) -> None:
         --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; --onacc:{t['onacc']};
         --refbg:{t['refbg']}; --reftx:{t['reftx']}; --refbd:{t['refbd']}; --safbg:{t['safbg']}; --saftx:{t['saftx']};
         --jurbg:{t['jurbg']}; --jurtx:{t['jurtx']}; --jurbd:{t['jurbd']}; }}
-html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
+html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons),
+[data-testid=stPopoverBody] *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
 [data-testid=stIconMaterial], .material-symbols-rounded {{ font-family:'Material Symbols Rounded' !important; }}
 [data-testid=stToolbarActions], [data-testid=stMainMenu], [data-testid=stAppDeployButton], [data-testid=stDecoration], footer {{ display:none !important; }}
 [data-testid=stExpandSidebarButton], [data-testid=stSidebarCollapsedControl], [data-testid=stSidebarCollapseButton] {{ visibility:visible !important; display:flex !important; color:var(--text) !important; z-index:1000001; }}
-.block-container {{ padding-top:2.2rem; max-width:1500px; }}
-h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; }}
-.stButton > button p {{ white-space:normal; line-height:1.25; }}
+.block-container, [data-testid=stMainBlockContainer] {{ padding-top:1.1rem !important; padding-bottom:2rem !important; max-width:1500px; }}
+h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; padding-top:0 !important; margin-top:0 !important; }}
+header[data-testid=stHeader] {{ height:0 !important; min-height:0 !important; pointer-events:none; }}
+header[data-testid=stHeader] * {{ pointer-events:auto; }}
+[data-testid=stSidebarHeader] {{ height:2.6rem !important; min-height:0 !important; padding-top:.6rem !important; margin-bottom:0 !important; }}
+[data-testid=stSidebarUserContent] {{ padding-top:0 !important; }}
+[data-testid=stExpandSidebarButton] {{ position:fixed; top:.6rem; left:.6rem; }}
+.stButton button p {{ white-space:normal; line-height:1.25; }}
 .stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem;
          cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
 .stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:url({cursor_url(t['accent'])}) 3 2, pointer; }}
 .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color:var(--text); }}
 .stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:500; }}
-.stApp label, .stApp label p, .stButton > button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
+.stApp label, .stApp label p, .stButton button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
 .stApp p, .stApp li, .stMarkdown p {{ font-size:{scale}rem; line-height:1.55; }}
 section[data-testid=stSidebar] p, section[data-testid=stSidebar] span {{ font-size:{1.02*scale}rem; }}
 .card .body, .card .body * {{ font-weight:600 !important; }}
@@ -90,10 +96,10 @@ input, textarea, [data-baseweb=select] > div {{ background:var(--card) !importan
         border-radius:var(--r) !important; caret-color:var(--accent); font-size:{1.05*scale}rem !important; }}
 [data-baseweb=input] {{ border-radius:var(--r) !important; border:2px solid var(--border) !important; background:var(--card) !important; }}
 [data-baseweb=input]:focus-within {{ border-color:var(--accent) !important; }}
-.stButton > button, .stFormSubmitButton > button {{ border-radius:var(--r); border:1.5px solid var(--border);
+.stButton button, .stFormSubmitButton > button {{ border-radius:var(--r); border:1.5px solid var(--border);
         background:var(--card); color:var(--text); transition:transform .15s ease, box-shadow .15s ease, border-color .15s;
         position:relative; overflow:hidden; }}
-.stButton > button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
+.stButton button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
         box-shadow:0 6px 18px -8px var(--accent); color:var(--accent); }}
 .stFormSubmitButton > button {{ background:var(--accent); color:var(--onacc); border-color:var(--accent); font-weight:700; }}
 .stFormSubmitButton > button:hover {{ color:var(--onacc); filter:brightness(1.1); }}
@@ -125,10 +131,10 @@ button.hold-arm::after {{ content:""; position:absolute; left:0; bottom:0; heigh
 @keyframes holdfill {{ from {{ transform:scaleX(0); }} to {{ transform:scaleX(1); }} }}
 .viewer-h {{ font-weight:700; font-size:1.1rem; margin:.3rem 0 .6rem; display:flex; gap:.4rem; align-items:center; }}
 input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opacity:.9 !important; }}
-.stButton > button p {{ color:var(--text) !important; }}
-.stButton > button:hover p {{ color:var(--accent) !important; }}
-.stButton > button[kind=primary], .stButton > button[data-testid=stBaseButton-primary] {{ background:var(--accent); border-color:var(--accent); }}
-.stButton > button[kind=primary] p, .stButton > button[data-testid=stBaseButton-primary] p,
+.stButton button p {{ color:var(--text) !important; }}
+.stButton button:hover p {{ color:var(--accent) !important; }}
+.stButton button[kind=primary], .stButton button[data-testid=stBaseButton-primary] {{ background:var(--accent); border-color:var(--accent); }}
+.stButton button[kind=primary] p, .stButton button[data-testid=stBaseButton-primary] p,
 .stFormSubmitButton > button p, .stFormSubmitButton > button:hover p {{ color:var(--onacc) !important; }}
 [data-testid=stRadioOption] > div > div:first-child {{ background:transparent !important; border:2px solid var(--muted) !important; }}
 [data-testid=stRadioOption][data-selected=true] > div > div:first-child {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
@@ -144,7 +150,6 @@ input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opac
 [data-testid=stProgress] [role=progressbar] > div > div > div {{ background:var(--accent) !important; }}
 [data-testid=stAlertContainer] {{ border-radius:var(--r); }}
 [data-testid=InputInstructions] {{ display:none !important; }}
-[data-testid=stImage] img {{ border-radius:8px; filter:{page_filter}; }}
 [data-testid=stExpander] details, [data-testid=stExpander] summary, [data-testid=stExpander] details[open] > summary,
 [data-testid=stExpanderDetails] {{ background:var(--card) !important; color:var(--text) !important; }}
 [data-testid=stExpander] summary:hover, [data-testid=stExpander] summary:hover * {{ color:var(--accent) !important; }}
@@ -162,6 +167,52 @@ input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opac
 [data-testid=stSelectbox] input {{ background:transparent !important; border:0 !important; border-radius:0 !important; }}
 [data-testid=stSelectbox] button {{ background:transparent !important; color:var(--text) !important; }}
 [data-testid=stSelectbox] button svg {{ color:var(--text) !important; fill:var(--text) !important; }}
+.viewer {{ overflow:auto; border:1.5px solid var(--border); border-radius:var(--r);
+        background:var(--panel); padding:10px; animation:fadein .3s ease; }}
+.viewer img {{ display:block; margin:0 auto; border-radius:8px; filter:{page_filter};
+        box-shadow:0 8px 24px -12px rgba(0,0,0,.5); transition:width .25s ease; }}
+.vhead {{ display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; margin-bottom:.4rem; font-size:{1.05*scale}rem; }}
+.st-key-viewer .vhead {{ flex-wrap:nowrap; margin:0; }}
+.st-key-viewer .vhead b {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }}
+.st-key-viewer .vhead .pill, .st-key-viewer .vhead sup {{ flex-shrink:0; }}
+.st-key-viewer {{ gap:.55rem !important; }}
+.st-key-viewer [data-testid=stVerticalBlock] {{ gap:.55rem !important; }}
+.vfoot {{ color:var(--muted); font-size:.85em; margin:.35rem 0 .6rem; }}
+.passage .body {{ font-size:{1.15*scale}rem !important; line-height:1.65; }}
+/* quiet micro-motion on press */
+.stButton button, .stFormSubmitButton > button {{ transition:transform .18s cubic-bezier(.3,.7,.4,1.4), box-shadow .18s, border-color .18s; }}
+.stButton button:active, .stFormSubmitButton > button:active {{ transform:translateY(0) scale(.96); box-shadow:none; transition-duration:.06s; }}
+.stButton button [data-testid=stIconMaterial], .stFormSubmitButton > button [data-testid=stIconMaterial] {{ transition:transform .22s cubic-bezier(.3,.7,.4,1.6); }}
+.stButton button:hover [data-testid=stIconMaterial] {{ transform:scale(1.12); }}
+.stButton button:active [data-testid=stIconMaterial] {{ transform:scale(.82) rotate(-8deg); transition-duration:.06s; }}
+.lu {{ transition:transform .22s cubic-bezier(.3,.7,.4,1.6); }}
+.pill:hover .lu, .card h4:hover .lu, .viewer-h:hover .lu {{ transform:translateY(-1px) scale(1.12) rotate(-6deg); }}
+.pill:active .lu, .card h4:active .lu {{ transform:scale(.85); }}
+[data-testid=stRadioOption] > div > div:first-child {{ transition:transform .18s ease; }}
+[data-testid=stRadioOption]:active > div > div:first-child {{ transform:scale(.8); }}
+@media (prefers-reduced-motion: reduce) {{ .stApp * {{ transition:none !important; animation:none !important; }} }}
+[data-testid=stButtonGroup] button {{ background:var(--card) !important; color:var(--text) !important;
+        border:1.5px solid var(--border) !important; transition:transform .18s cubic-bezier(.3,.7,.4,1.4); }}
+[data-testid=stButtonGroup] button p {{ color:var(--text) !important; }}
+[data-testid=stButtonGroup] button[kind*=Active], [data-testid=stButtonGroup] button[aria-checked=true],
+[data-testid=stButtonGroup] button[aria-pressed=true] {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
+[data-testid=stButtonGroup] button[kind*=Active] p, [data-testid=stButtonGroup] button[aria-checked=true] p,
+[data-testid=stButtonGroup] button[aria-pressed=true] p {{ color:var(--onacc) !important; }}
+[data-testid=stButtonGroup] button:active {{ transform:scale(.96); }}
+.stButton button:disabled {{ opacity:.45; }}
+.docrow {{ display:grid; grid-template-columns:auto 1fr; column-gap:.45rem; padding:.4rem 0;
+        border-bottom:1px solid var(--border); min-width:0; }}
+.docrow .lu {{ grid-row:span 2; margin-top:.2rem; }}
+.docrow span {{ font-weight:600; min-width:0; overflow-wrap:anywhere; word-break:break-word; line-height:1.3; }}
+.docrow small {{ color:var(--muted); font-size:.8em; }}
+[data-testid=stDialog] [role=dialog] {{ background:var(--bg) !important; color:var(--text) !important; }}
+[data-testid=stDialog] [role=dialog] * {{ color:var(--text); }}
+[data-testid=stButtonGroup] [role=radiogroup], [data-testid=stButtonGroup] [role=group] {{ flex-wrap:wrap !important; overflow:visible !important; }}
+iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; background:var(--panel); }}
+.stDialog {{ padding-top:10px !important; }}
+.stDialog > div {{ margin-top:0 !important; }}
+.stDialog [role=dialog] h2, .stDialog [role=dialog] [data-testid=stHeading] {{ font-size:1rem !important; margin:0 !important; padding:0 !important; }}
+.stDialog [role=dialog] {{ padding-top:.4rem !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -192,29 +243,27 @@ def online() -> bool:
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown(f"<div style='font-size:1.6rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 28)} Fieldbook</div>"
-                f"<div style='color:var(--muted);font-size:.85rem;margin-bottom:.6rem'>Polar Librarian · offline</div>", unsafe_allow_html=True)
-    net = "Wi-Fi on, not used" if online() else "no network"
-    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span><br>"
-                f"<span style='color:var(--muted);font-size:.82em'>Network: {net}</span>", unsafe_allow_html=True)
-    if fb.fake_mode():
-        st.caption("Test mode (FIELDBOOK_FAKE=1): word-matching stand-in, scores are not real.")
+, unsafe_allow_html=True)
+    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span>"
+                + ("<span class='pill bad' title='FIELDBOOK_FAKE=1: word-matching stand-in, scores are not real'>"
+                   "Test mode</span>" if fb.fake_mode() else ""), unsafe_allow_html=True)
 
     st.radio("Theme", list(THEMES), key="theme", horizontal=True)
-    big = st.toggle("Large text", value=False)
-    dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
+    with st.expander("Display"):
+        big = st.toggle("Large text", value=False)
+        dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
     safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
 
     with st.expander("Model"):
         model = st.selectbox("Model", fb.MODELS)
 
-    st.markdown(f"#### {icon('book-open', 18)} Library", unsafe_allow_html=True)
     docs = fb.loaded_docs()
-    if not docs:
-        st.caption("No PDFs in library/ yet.")
-    for i, d in enumerate(docs):
-        st.markdown(f"<div style='margin:.2rem 0'>{icon('file-text', 15)} <b>{html.escape(d['label'])}</b><br>"
-                    f"<span class='pill acc'>{icon('map-pin', 13)} {html.escape(d['tag'])}</span>"
-                    f"<span class='pill'>{d['pages']} pages</span></div>", unsafe_allow_html=True)
+    with st.expander(f"Library ({len(docs)} document{'' if len(docs) == 1 else 's'})", expanded=False):
+        if not docs:
+            st.caption("No PDFs in library/ yet.")
+        st.markdown("".join(f"<div class='docrow'>{icon('file-text', 14)} <span>{html.escape(d['label']).replace('_', '_<wbr>')}</span>"
+                            f"<small>{html.escape(d['tag'])} · {d['pages']} p</small></div>" for d in docs),
+                    unsafe_allow_html=True)
     with st.expander("Add PDFs to the library", expanded=not docs):
         ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
                                key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
@@ -256,11 +305,8 @@ except TypeError:  # older Streamlit
     components.html(HOLD_JS, height=0)
 
 # ---------------------------------------------------------------- question box
-st.markdown("# Ask the polar library")
-st.caption("Answers come only from the PDFs in the library, with numbered page citations. "
-           "If the library does not cover it, Fieldbook says so instead of guessing.")
 
-STARTERS = ["What should I do if ", "Is it allowed to ", "How do I ", "What are the rules for ",
+STARTERS = ["What should I do if ", "Is it allowed to ", "How do I ",
             "Rock samples: Svalbard vs Antarctica?", "Wi-Fi password at Troll station?"]
 CHIP_FULL = {"Rock samples: Svalbard vs Antarctica?": "Can I take rock samples home from Svalbard and from Antarctica?",
              "Wi-Fi password at Troll station?": "What is the Wi-Fi password at Troll station?"}
@@ -282,11 +328,22 @@ def shift(d: int) -> None:
 
 left, right = st.columns([3, 2], gap="large")
 with left:
-    chip_cols = st.columns(3) + st.columns(3)
-    for c, s in zip(chip_cols, STARTERS):
-        full = s.endswith("?")
-        c.button(s.strip() + ("" if full else "…"), key="chip" + s, width="stretch",
-                 on_click=set_q, args=(CHIP_FULL.get(s, s), full))
+    # the title lives in the left column, so the PDF viewer can start at the very top of the page
+    st.markdown("# Ask the polar library")
+    st.caption("Cited answers from the library only. If it isn't there, Fieldbook says so.")
+    def pick_chip() -> None:
+        s = SS.get("chips")
+        if s:
+            set_q(CHIP_FULL.get(s, s), s.endswith("?"))
+        SS.chips = None
+
+    if hasattr(st, "pills"):
+        st.pills("Try", STARTERS, key="chips", on_change=pick_chip, label_visibility="collapsed",
+                 format_func=lambda s: s.strip() + ("" if s.endswith("?") else "…"))
+    else:
+        chip_cols = st.columns(len(STARTERS))
+        for c, s in zip(chip_cols, STARTERS):
+            c.button(s.strip(), key="chip" + s, on_click=set_q, args=(CHIP_FULL.get(s, s), s.endswith("?")))
 
     with st.form("ask", clear_on_submit=False, border=False):
         qc, bc = st.columns([6, 1])
@@ -370,11 +427,11 @@ with left:
         st.markdown(f"<span class='pill {'ok' if fast else 'bad'}'>{icon('clock', 14)} {r['seconds']:.1f} s "
                     f"{'· under 10 s' if fast else '· over 10 s target'}</span>"
                     f"<span class='pill {conf[0]}'>{icon('shield-alert', 14)} {conf[1]} · best {float(r['best'] or 0):.2f}</span>"
-                    f"<span class='pill'>{icon('cpu', 14)} {html.escape(r['engine'])}</span>", unsafe_allow_html=True)
+                    , unsafe_allow_html=True)
 
         if r["refused"]:
             st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
-                        f"<p>None of the six documents cover this, so Fieldbook will not guess. "
+                        f"<p>None of the library's documents cover this, so Fieldbook will not guess. "
                         f"The closest passage scored {float(r['best'] or 0):.2f}, below the gate of {res['threshold']:.2f}.</p>"
                         f"<p>Try a question about the Antarctic Treaty, the Madrid Protocol, Svalbard law, "
                         f"polar field safety or the generator.</p></div>", unsafe_allow_html=True)
@@ -408,43 +465,158 @@ with left:
             st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4>"
                         f"<div class='body'>{body}</div></div>", unsafe_allow_html=True)
 
-            st.markdown(f"#### {icon('book-open', 18)} Sources · click to open the page", unsafe_allow_html=True)
+            st.markdown(f"#### {icon('book-open', 18)} Sources", unsafe_allow_html=True)
             for i, s in enumerate(srcs, 1):
                 c1, c2 = st.columns([5, 1])
                 c1.markdown(f"<div class='card' style='padding:.7rem 1rem;margin:.2rem 0;'>"
                             f"<sup class='cite'>{i}</sup> <b>{html.escape(s['doc'])}</b> · page {s['page']} "
                             f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(s['doc'])}</span><br>"
-                            f"<span style='color:var(--muted)'>{html.escape((s.get('text') or '')[:260])}…</span></div>",
+                            f"<span style='color:var(--muted)'>{html.escape((s.get('text') or '')[:150])}…</span></div>",
                             unsafe_allow_html=True)
-                c2.button(f"Open [{i}]", key=f"open{i}", width="stretch", type="primary" if SS.get("view") == i - 1 else "secondary",
+                c2.button(f"Open", icon=":material/visibility:", key=f"open{i}", width="stretch", type="primary" if SS.get("view") == i - 1 else "secondary",
                           on_click=view_src, args=(i - 1,))
 
 
 # ---------------------------------------------------------------- source viewer (right)
-with right:
-    st.markdown(f"<div class='viewer-h'>{icon('file-text', 18)} Source viewer</div>", unsafe_allow_html=True)
+SS.setdefault("vzoom", 100)
+
+
+def zoom(d: int) -> None:
+    SS.vzoom = max(50, min(300, SS.vzoom + d))
+
+
+def render_page(src: dict, page, focus: bool, width_pct: int, height: str) -> None:
+    hl = src.get("text", "") if SS.get("page_shift", 0) == 0 else ""
+    png = fb.page_image(src.get("file"), page, hl, zoom=3.0 if (focus and hl) else 2.4, focus=focus and bool(hl)) \
+        if isinstance(page, int) else None
+    if png:
+        b64 = base64.b64encode(png).decode()
+        st.markdown(f"<div class='viewer' style='height:{height}'><img src='data:image/png;base64,{b64}' "
+                    f"style='width:{width_pct}%' alt='{html.escape(src['doc'])} page {page}'></div>",
+                    unsafe_allow_html=True)
+    else:
+        st.info("Page preview not available: the PDF is not in library/.")
+
+
+def render_all_pages(srcs: list, src: dict, height, caption: bool = True, thumbs: bool = False) -> bool:
+    """Browser PDF viewer: every page, all cited passages on this document highlighted, opened at the cited page."""
+    marks = [(s["page"], s.get("text", "")) for s in srcs if s["doc"] == src["doc"]]
+    url = fb.highlighted_pdf(src.get("file"), marks)
+    if not url:
+        return False
+    page = src["page"] if isinstance(src["page"], int) else 1
+    # plain (unsandboxed) iframe: the browser's PDF viewer refuses to run inside sandboxed ones
+    h = height if isinstance(height, str) else f"{height}px"
+    panes = "" if thumbs else "&navpanes=0"  # thumbnails only in full screen; the side panel is narrow
+    st.markdown(f"<iframe class='pdfview' src='{url}#page={page}&zoom=page-width{panes}' "
+                f"style='width:100%;height:{h}'></iframe>",
+                unsafe_allow_html=True)
+    if caption:
+        st.caption("Scroll through the whole document · cited passages are highlighted in yellow · "
+                   "use the viewer's own search and zoom")
+    return True
+
+
+def cited_pages_menu() -> None:
+    """Dropdown next to Expand: every cited page, click one to jump the viewer there."""
+    srcs = SS.get("srcs") or []
+    cur = min(SS.get("view", 0), max(len(srcs) - 1, 0))
+    with st.container(key="v_cites"):
+        with st.popover(" ", icon=":material/format_list_numbered:", help="All cited pages"):
+            with st.container(key="citelist"):
+                st.markdown(f"**Cited pages** <span style='color:var(--muted)'>({len(srcs)})</span>",
+                            unsafe_allow_html=True)
+                for i, s in enumerate(srcs):
+                    here = i == cur and SS.get("page_shift", 0) == 0
+                    label = f"[{i + 1}]  {s['doc']}  ·  p. {s['page']}"
+                    st.button(label, key=f"citejump{i}", on_click=view_src, args=(i,), width="stretch",
+                              type="primary" if here else "secondary",
+                              icon=":material/check:" if here else ":material/description:",
+                              help=(s.get("text") or "")[:160] or None)
+    
+
+def viewer_toolbar(page, total: int, prefix: str, expand: bool) -> str:
+    if True:
+        mkey = "vmode" if prefix == "v_" else prefix + "mode"
+        SS.setdefault(mkey, "All pages")
+        if expand:
+            # Gmail-style toolbar icon: round, no border, grey circle on hover, same row as the view switch
+            st.markdown("<style>.st-key-v_full, .st-key-v_cites { display:flex; justify-content:flex-end; }"
+                            ".st-key-v_full button, .st-key-v_cites button { width:40px !important; height:40px !important; min-height:0 !important;"
+                            " padding:0 !important; border-radius:50% !important; border:0 !important;"
+                            " background:transparent !important; box-shadow:none !important; }"
+                            ".st-key-v_cites button [data-testid=stMarkdownContainer] { display:none; }"
+                            ".st-key-v_full button:hover, .st-key-v_cites button:hover { background:color-mix(in srgb, var(--text) 12%, transparent) !important;"
+                            " transform:none !important; }"
+                            ".st-key-v_full button:active, .st-key-v_cites button:active { background:color-mix(in srgb, var(--text) 20%, transparent) !important; }"
+                            ".st-key-citelist .stButton button { justify-content:flex-start !important; text-align:left; }"
+                            ".st-key-citelist .stButton button p { color:inherit !important; }"
+                            ".st-key-v_full button [data-testid=stIconMaterial], .st-key-v_cites button [data-testid=stIconMaterial] { color:var(--text) !important; font-size:1.35rem !important; }"
+                            "</style>", unsafe_allow_html=True)
+        bar = st.columns([7, 1, 1], gap="small", vertical_alignment="center") if expand else [st.container()]
+        with bar[0]:
+            mode = st.segmented_control("View", ["All pages", "Close-up"], key=mkey, label_visibility="collapsed") \
+                if hasattr(st, "segmented_control") else st.radio("View", ["All pages", "Close-up"], key=mkey,
+                                                                  horizontal=True, label_visibility="collapsed")
+        if expand:
+            with bar[1]:
+                cited_pages_menu()
+            with bar[2]:
+                if st.button("", icon=":material/open_in_full:", key="v_full", help="Expand to full screen"):
+                    SS.fullscreen = True
+        mode = mode or "All pages"
+        if mode == "All pages":
+            return mode
+    cols = [None] + list(st.columns(4))
+    cols[1].button("", icon=":material/chevron_left:", on_click=shift, args=(-1,), key=prefix + "prev",
+                   help="Previous page", width="stretch", disabled=not isinstance(page, int) or page <= 1)
+    cols[2].button("", icon=":material/chevron_right:", on_click=shift, args=(1,), key=prefix + "next",
+                   help="Next page", width="stretch",
+                   disabled=bool(total) and isinstance(page, int) and page >= total)
+    cols[3].button("", icon=":material/zoom_out:", on_click=zoom, args=(-25,), key=prefix + "zo",
+                   help="Zoom out", width="stretch", disabled=SS.vzoom <= 50)
+    cols[4].button("", icon=":material/zoom_in:", on_click=zoom, args=(25,), key=prefix + "zi",
+                   help="Zoom in", width="stretch", disabled=SS.vzoom >= 300)
+    return mode
+
+
+@st.dialog("Source", width="large")
+def fullscreen(srcs: list, idx: int) -> None:
+    src = srcs[idx]
+    total = fb.page_count(src.get("file")) if src.get("file") else 0
+    page = src["page"] + SS.get("page_shift", 0) if isinstance(src["page"], int) else src["page"]
+    h1, h2 = st.columns([3, 2], vertical_alignment="center")
+    h1.markdown(f"<div class='vhead' style='margin:0'><b>{html.escape(src['doc'])}</b>"
+                f"<span class='pill'>page {page}{f' of {total}' if total else ''}</span></div>",
+                unsafe_allow_html=True)
+    with h2:
+        mode = viewer_toolbar(page, total, "fs_", expand=False)
+    if mode == "All pages" and render_all_pages(srcs, src, "calc(100vh - 150px)", caption=False, thumbs=True):
+        return
+    render_page(src, page, True, SS.vzoom, "calc(100vh - 210px)")
+
+
+with right, st.container(key="viewer"):
     srcs = SS.get("srcs") or []
     res = SS.result
     if not res or res["r"]["refused"] or not srcs:
-        st.markdown("<div class='card' style='color:var(--muted)'>Ask a question: the cited PDF page opens here "
-                    "with the passage highlighted.</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='card' style='color:var(--muted)'>{icon('file-text', 18)} "
+                    "The cited page opens here, with the passage highlighted.</div>", unsafe_allow_html=True)
     else:
         idx = min(SS.get("view", 0), len(srcs) - 1)
         src = srcs[idx]
+        total = fb.page_count(src.get("file")) if src.get("file") else 0
         page = src["page"] + SS.get("page_shift", 0) if isinstance(src["page"], int) else src["page"]
-        st.markdown(f"<sup class='cite'>{idx + 1}</sup> <b>{html.escape(src['doc'])}</b> · page {page} "
-                    f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(src['doc'])}</span>",
-                    unsafe_allow_html=True)
-        n1, n2, n3 = st.columns(3)
-        n1.button("‹ Prev page", on_click=shift, args=(-1,), width="stretch", disabled=not isinstance(page, int) or page <= 1)
-        n2.button("Cited page", on_click=view_src, args=(idx,), width="stretch")
-        n3.button("Next page ›", on_click=shift, args=(1,), width="stretch")
-        hl = src.get("text", "") if SS.get("page_shift", 0) == 0 else ""
-        png = fb.page_image(src.get("file"), page, hl) if isinstance(page, int) else None
-        with st.container(height=760, border=True):
-            if png:
-                st.image(png, width="stretch")
-            else:
-                st.info("Page preview not available: the PDF is not in library/.")
-        if hl:
-            st.caption("Highlighted passage: " + hl[:300] + "…")
+        on_cited = SS.get("page_shift", 0) == 0
+        of_total = f" / {total}" if total else ""
+        st.markdown(f"<div class='vhead'><sup class='cite'>{idx + 1}</sup> <b>{html.escape(src['doc'])}</b>"
+                    f"<span class='pill'>p. {page}{of_total}</span>"
+                    f"<span class='pill acc'>{fb.doc_tag(src['doc'])}</span></div>", unsafe_allow_html=True)
+        mode = viewer_toolbar(page, total, "v_", expand=True)
+        if not on_cited and mode != "All pages":
+            st.button("Back to cited page", icon=":material/my_location:", on_click=view_src, args=(idx,),
+                      key="vcited", width="stretch")
+        if not (mode == "All pages" and render_all_pages(srcs, src, "calc(100vh - 150px)", caption=False)):
+            render_page(src, page, True, SS.vzoom, "68vh")
+        if SS.pop("fullscreen", False):
+            fullscreen(srcs, idx)

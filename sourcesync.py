@@ -129,3 +129,27 @@ def check(force: bool = False, on_step=None) -> dict:
 if __name__ == "__main__":
     res = check(force=True, on_step=print)
     print(json.dumps(res, indent=2))
+
+
+# ---------------------------------------------------------------- background run for the app
+import threading  # noqa: E402
+
+JOB = {"running": False, "step": "", "result": None, "reported": True}
+_LOCK = threading.Lock()
+
+
+def start_background(force: bool = False) -> bool:
+    """Runs check() in a thread so the app stays usable. Returns False if a check is already running."""
+    with _LOCK:
+        if JOB["running"]:
+            return False
+        JOB.update(running=True, step="Connection found: checking source links…", result=None)
+
+    def run():
+        try:
+            res = check(force=force, on_step=lambda t: JOB.update(step=t))
+        except Exception as e:  # noqa: BLE001
+            res = {"online": True, "checked": 0, "updated": [], "added": [], "failed": [("sync", str(e)[:120])]}
+        JOB.update(running=False, step="", result=res, reported=False)
+    threading.Thread(target=run, daemon=True, name="fieldbook-sync").start()
+    return True

@@ -219,6 +219,7 @@ def _clean_tags(text, passages):
     valid = {(h["doc"], h["page"]) for h in passages}
     text = re.sub(r"\(([^()\[\]]+?),\s*(?:p\.|page)\s*(\d+)\)", r"[\1, p.\2]", text)      # (Doc, p.5) -> [Doc, p.5]
     text = re.sub(r"\b(?:according to |as stated in |in )?passage \d+,?\s*", "", text, flags=re.I)
+    text = re.sub(r"\s*\[(?:p\.|page)\s*\d+\]", "", text)                               # bare [p.179] with no document
     text = re.sub(r"(\[[^\[\]]+, p\.\d+\])(\s*\1)+", r"\1", text)                     # same tag twice in a row
     text = re.sub(r"\[([^\[\]]+?),?\s*(?:p\.|page)\s*(\d+)\]", r"[\1, p.\2]", text)
 

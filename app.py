@@ -391,11 +391,20 @@ def show_answer(res: dict, t: int) -> None:
                 unsafe_allow_html=True)
 
     if r["refused"]:
-        near = sorted({h["doc"] for h in r["hits"][:3]})
+        best_ = float(r['best'] or 0)
+        if best_ >= threshold:      # evidence was strong enough, but the pages don't state an answer
+            near = list(dict.fromkeys(f"{h['doc']}, p.{h['page']}" for h in r["hits"][:3]))
+            why = (f"I found pages on this topic (best match {best_:.2f}), but none of them actually states an answer, "
+                   f"so I won't guess. Have a look at the closest pages yourself, or ask it a different way.")
+            label = "Closest pages"
+        else:
+            near = sorted({h["doc"] for h in r["hits"][:3]})
+            why = (f"I searched all {len(fb.loaded_docs())} documents and none of them covers this, so I won't guess. "
+                   f"The closest passage scored {best_:.2f}, below the {threshold:.2f} I need to answer.")
+            label = "Closest documents"
         st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
-                    f"<p>I searched all {len(fb.loaded_docs())} documents and none of them covers this, so I won't guess. "
-                    f"The closest passage scored {float(r['best'] or 0):.2f}, below the {threshold:.2f} I need to answer.</p>"
-                    f"<p>Closest documents: {html.escape(', '.join(near)) or 'none'}.</p></div>", unsafe_allow_html=True)
+                    f"<p>{why}</p><p>{label}: {html.escape('; '.join(near)) or 'none'}.</p></div>",
+                    unsafe_allow_html=True)
         st.caption("Questions I can answer:")
         show_examples(f"ref{t}_")
         return
@@ -426,7 +435,7 @@ def show_answer(res: dict, t: int) -> None:
     st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4><div class='body'>{body}</div></div>",
                 unsafe_allow_html=True)
     if res.get("translated"):
-        st.markdown(f"<div class='card'><h4>{icon('sparkles', 20)} In {res['lang']}</h4>"
+        st.markdown(f"<div class='card'><h4>{icon('sparkles', 20)} In {res['lang']} (rough translation, the English answer above is the one to trust)</h4>"
                     f"<div class='body'>{html.escape(res['translated'])}</div></div>", unsafe_allow_html=True)
 
     b1, b2 = st.columns([1, 3])

@@ -27,3 +27,4 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-17 19:49,shipped,real,19/20,5/5,1.33,4.23,0
 2026-12-17 20:19,"chat agent build, 30 questions",real,23/25,5/5,3.4,7.88,0
 2026-12-17 20:21,"final chat agent, 30 questions",real,23/25,5/5,3.58,11.14,0
+2026-12-17 20:30,after stress fixes 2,real,23/25,5/5,2.61,7.73,0

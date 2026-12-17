@@ -30,6 +30,7 @@ FOLLOW = re.compile(r"^\s*(and|also|what about|how about|and what about|what if|
                     r"same for|is that|does that|can i also|then)\b", re.I)
 PRONOUN = re.compile(r"\b(it|that|this|those|these|there|them|they)\b", re.I)
 SCRIPTS = {"Hindi": r"[ऀ-ॿ]", "Tamil": r"[஀-௿]", "Norwegian": r"[æøåÆØÅ]"}
+EXPERIMENTAL = {"Tamil", "Hindi"}  # a 3B model translates these poorly: read them, but answer in English
 
 EXAMPLES = [
     "Can I take rock samples home from Svalbard and from Antarctica?",
@@ -68,21 +69,29 @@ def language_of(text: str) -> str | None:
     return None
 
 
-def _llm(prompt: str, model: str | None) -> str:
+def _llm(prompt: str, model: str | None, **opts) -> str:
     import config
     from llm_backend import ollama
     msgs = [{"role": "user", "content": prompt}]
+    options = {"temperature": 0, **opts}
     try:
-        r = ollama.chat(model=model or config.LLM_MODEL, options={"temperature": 0}, messages=msgs)
+        r = ollama.chat(model=model or config.LLM_MODEL, options=options, messages=msgs)
     except Exception as e:  # noqa: BLE001  picked model not pulled
         if "not found" not in str(e).lower():
             raise
-        r = ollama.chat(model=config.FALLBACK_MODEL, options={"temperature": 0}, messages=msgs)
+        r = ollama.chat(model=config.FALLBACK_MODEL, options=options, messages=msgs)
     return r["message"]["content"].strip()
 
 
 def to_english(text: str, lang: str, model: str | None) -> str:
     return _llm(f"Translate this {lang} question into English. Reply with the English question only.\n\n{text}", model)
+
+
+def looping(text: str) -> bool:
+    """A small model sometimes repeats itself; spot any 3-word run that appears 4+ times."""
+    w = text.split()
+    runs = [" ".join(w[i:i + 3]) for i in range(len(w) - 2)]
+    return any(runs.count(r) >= 4 for r in set(runs))
 
 
 def from_english(text: str, lang: str, model: str | None) -> str:
@@ -94,7 +103,10 @@ def from_english(text: str, lang: str, model: str | None) -> str:
         return f"[{len(tags)}]"
     plain = re.sub(r"\[[^\[\]]+?, p\.\d+\]", hold, text)
     out = _llm(f"Translate into {lang}. Keep the markers [1], [2] and so on exactly where they are. "
-               f"Reply with the translation only.\n\n{plain}", model)
+               f"Reply with the translation only.\n\n{plain}", model,
+               repeat_penalty=1.3, num_predict=min(900, 4 * len(plain.split()) + 60))
+    if looping(out):
+        raise ValueError("translation went into a loop")
     return re.sub(r"\[(\d+)\]", lambda m: tags[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(tags) else "", out)
 
 
@@ -109,6 +121,18 @@ def standalone(message: str, prev: str, model: str | None) -> str:
         return out if 3 <= len(out.split()) <= 60 else f"{message} ({prev})"
     except Exception:  # noqa: BLE001
         return f"{message} ({prev})"
+
+
+_WORDS = None
+
+
+def known(topic: str) -> bool:
+    """True if some word of the topic appears in the library (so 'asdfgh' is treated as gibberish)."""
+    global _WORDS
+    if _WORDS is None:
+        import answer
+        _WORDS = {w for t in answer.store()["texts"] for w in re.findall(r"[a-z]{3,}", t.lower())}
+    return any(w in _WORDS for w in re.findall(r"[a-z]{3,}", topic.lower()))
 
 
 def suggestions(topic: str) -> list[str]:
@@ -154,8 +178,10 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     english = msg
     if lang:
         english = to_english(msg, lang, model)
-        notes.append(f"Translated from {lang}{' (experimental)' if lang in EXPERIMENTAL else ''}: *{english}*. "
-                     "If that's not what you meant, ask in English.")
+        notes.append(f"Translated from {lang}: *{english}*. "
+                     + ("The small offline model can't write reliable " + lang + ", so the answer is in English. "
+                        if lang in EXPERIMENTAL else "")
+                     + "If that's not what you meant, ask in English.")
 
     if len(english) > MAX_CHARS:
         english = english[:MAX_CHARS].rsplit(" ", 1)[0]
@@ -189,16 +215,21 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         _CACHE[key] = r
 
     if topic and r["refused"]:      # a bare topic the library can't summarise: offer sharper questions
-        return {"kind": "chat", "searched": searched, "suggest": suggestions(topic),
-                "text": f"I couldn't find a clear answer for just *{topic}*. What would you like to know about it?"}
+        return {"kind": "chat", "searched": searched, "suggest": suggestions(topic) if known(topic) else EXAMPLES[:4],
+                "text": (f"I couldn't find a clear answer for just *{topic}*. What would you like to know about it?"
+                         if known(topic) else
+                         f"I didn't recognise *{topic}*. Try asking a full question, or tap one of these:")}
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
-    if lang and not r["refused"]:
+    if lang and not r["refused"] and lang not in EXPERIMENTAL:
         try:
             out["translated"] = from_english(r["answer"], lang, model)
         except Exception:  # noqa: BLE001  keep the English answer if translation fails
-            pass
+            notes.append(f"I couldn't translate this answer into {lang} cleanly with the small offline model, "
+                         "so here it is in English.")
     return out
 
 
 def clear_cache() -> None:
+    global _WORDS
     _CACHE.clear()
+    _WORDS = None          # the library changed, so rebuild the word list

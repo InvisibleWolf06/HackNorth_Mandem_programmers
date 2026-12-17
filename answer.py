@@ -1,47 +1,174 @@
-"""Answer engine: retrieve -> gate -> cited prompt -> local LLM.
+"""Answer engine: retrieve (dense + BM25) -> re-rank -> gate -> cited prompt -> local LLM.
 Owner: P Shreyas (B).   Quick test:  python answer.py "Is mining allowed in Antarctica?"
+
+answer(question, model=None, threshold=None, use_gate=True) returns a dict:
+  answer (str with [Doc, p.N] tags), refused (bool), hits (top 5: doc, file, page, region, text, score),
+  best, confidence (green/amber/red), safety (bool), tokens, seconds, model.
+score = cosine similarity of the passage to the question (what the gate and the meter use).
 """
+import os
+import re
 import sys
 import time
 
-import chromadb
-from llm_backend import ollama
+import numpy as np
 
 import config
-
-_col = None
+from llm_backend import ollama
 
 SYSTEM = (
-    "You are Fieldbook, an assistant for polar field teams. Answer ONLY from the numbered passages. "
-    "End every sentence with its source tag exactly as given, like [Antarctic Treaty 1959, p.3]. "
-    "If the passages do not contain the answer, reply exactly: Not in the library. "
-    "Never mix rules from different documents into one rule: if two documents differ, state each separately "
-    "with its own tag. Keep the answer under 120 words."
+    "You are Fieldbook, an assistant for polar field teams. Answer ONLY from the numbered passages below. "
+    "End every sentence with the source tag of the passage it comes from, copied exactly, "
+    "for example [Antarctic Treaty 1959, p.3]. Never invent a tag or a page. "
+    "Give a direct answer first (yes / no / the rule), then the key condition or exception. "
+    "Use every passage that answers the question, each with its own tag; when a treaty or law states the rule, "
+    "cite that article. "
+    "If two passages come from different places (for example Svalbard and Antarctica) and their rules differ, "
+    "answer for each place separately, each with its own tag; never merge them into one rule. "
+    "Only if none of the passages is about the question, reply exactly: Not in the library. "
+    "Keep the answer under 120 words."
 )
 
-
-def collection():
-    global _col
-    if _col is None:
-        client = chromadb.PersistentClient(path=str(config.INDEX_DIR))
-        _col = client.get_collection(config.COLLECTION)
-    return _col
+# ---------------------------------------------------------------- the index, held in memory
+_store = None
 
 
-def retrieve(question, k=config.TOP_K):
-    q = ollama.embed(model=config.EMBED_MODEL, input=["search_query: " + question])["embeddings"][0]
-    res = collection().query(query_embeddings=[q], n_results=k)
+def store():
+    """Loads every chunk once: texts, metadata, normalised embeddings and a BM25 index."""
+    global _store
+    if _store is None:
+        import chromadb
+        col = chromadb.PersistentClient(path=str(config.INDEX_DIR)).get_collection(config.COLLECTION)
+        data = col.get(include=["documents", "metadatas", "embeddings"])
+        if not data["ids"]:
+            raise RuntimeError("The index is empty. Run:  python ingest.py")
+        emb = np.asarray(data["embeddings"], dtype=np.float32)
+        emb /= np.linalg.norm(emb, axis=1, keepdims=True) + 1e-9
+        bm25 = None
+        if config.USE_HYBRID:
+            try:
+                from rank_bm25 import BM25Okapi
+                bm25 = BM25Okapi([_tokens(t) for t in data["documents"]])
+            except ImportError:
+                pass
+        _store = {"texts": data["documents"], "metas": data["metadatas"], "emb": emb, "bm25": bm25}
+    return _store
+
+
+_STOP = set("the a an of to in and or is are be for on at by with what how do does i can it as from that "
+            "this which who when where why if my me we you any there their they should".split())
+
+
+def _tokens(text):
+    return [w for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in _STOP]
+
+
+# ---------------------------------------------------------------- re-ranker (cross-encoder, local)
+_reranker = None
+
+
+def reranker():
+    global _reranker
+    if _reranker is None:
+        try:
+            from sentence_transformers import CrossEncoder
+            try:   # offline first, so a Wi-Fi-off demo never waits on the network
+                os.environ.setdefault("HF_HUB_OFFLINE", "1")
+                _reranker = CrossEncoder(config.RERANK_MODEL, max_length=512)
+            except Exception:  # noqa: BLE001  first run: download once
+                os.environ["HF_HUB_OFFLINE"] = "0"
+                _reranker = CrossEncoder(config.RERANK_MODEL, max_length=512)
+        except Exception as e:  # noqa: BLE001  no model -> keep the dense order
+            print(f"[answer] re-ranker unavailable ({e}); using dense order", file=sys.stderr)
+            _reranker = False
+    return _reranker
+
+
+# ---------------------------------------------------------------- retrieval
+def _embed_query(question):
+    v = np.asarray(ollama.embed(model=config.EMBED_MODEL, input=["search_query: " + question])["embeddings"][0],
+                   dtype=np.float32)
+    return v / (np.linalg.norm(v) + 1e-9)
+
+
+def _windows(text, size=150, step=100):
+    words = text.split()
+    return [" ".join(words[a:a + size]) for a in range(0, max(len(words) - size, 0) + 1, step)] or [text]
+
+
+def expand(question):
+    """Adds the documents' own words for a few terms (config.SYNONYMS), e.g. Svalbard -> Spitsbergen."""
+    extra = [v for w, v in getattr(config, "SYNONYMS", {}).items()
+             if w in question.lower() and v.lower() not in question.lower()]
+    return question + (" (" + ", ".join(extra) + ")" if extra else "")
+
+
+def retrieve(question, k=None):
+    """Top-k passages, best first.
+    Candidates = top dense (meaning) + top BM25 (exact words). A cross-encoder scores each one, and the
+    final order fuses the three rankings (reciprocal rank fusion, weights in config.FUSION)."""
+    k = k or config.TOP_K
+    s = store()
+    question = expand(question)
+    cos = s["emb"] @ _embed_query(question)
+    n = config.CANDIDATES
+    dense = [int(i) for i in np.argsort(-cos)[:n]]
+    ranks = [(config.FUSION[0], dense)]
+    cand = list(dense)
+    if s["bm25"] is not None:
+        bm = s["bm25"].get_scores(_tokens(question))
+        sparse = [int(i) for i in np.argsort(-bm)[:n] if bm[i] > 0]
+        ranks.append((config.FUSION[1], sparse))
+        cand = list(dict.fromkeys(dense + sparse))
+
+    rr = {}
+    if config.USE_RERANK and reranker():
+        # score short windows of each chunk and keep the best: a clause at the end of a long
+        # chunk would otherwise be cut off by the cross-encoder's length limit
+        pairs, owner = [], []
+        for i in cand:
+            for w in _windows(s["texts"][i]):
+                pairs.append((question, w))
+                owner.append(i)
+        scores = reranker().predict(pairs, batch_size=32)
+        for i, sc in zip(owner, scores):
+            rr[i] = max(rr.get(i, -1e9), float(sc))
+        ranks.append((config.FUSION[2], sorted(cand, key=rr.get, reverse=True)))
+
+    fused = {}
+    for weight, lst in ranks:
+        for pos, i in enumerate(lst):
+            fused[i] = fused.get(i, 0.0) + weight / (60 + pos)
+    # primary sources first: a relevant treaty or law passage outranks a guide that paraphrases it
+    for i in cand:
+        if s["metas"][i]["doc"] in config.PRIMARY_DOCS and (not rr or rr[i] > 0):
+            fused[i] = fused.get(i, 0.0) + config.PRIMARY_BOOST
+    order = sorted(cand, key=lambda i: fused.get(i, 0.0), reverse=True)
+
     hits = []
-    for text, meta, dist in zip(res["documents"][0], res["metadatas"][0], res["distances"][0]):
-        hits.append({"text": text, "doc": meta["doc"], "file": meta["file"],
-                     "page": int(meta["page"]), "score": round(1 - dist, 3)})   # cosine similarity
+    for i in order[:k]:
+        m = s["metas"][i]
+        h = {"text": s["texts"][i], "doc": m["doc"], "file": m["file"], "page": int(m["page"]),
+             "region": m.get("region", "General"), "score": round(float(cos[i]), 3)}
+        if rr:
+            h["rerank"] = round(float(1 / (1 + np.exp(-rr[i]))), 3)   # 0-1 relevance from the cross-encoder
+        hits.append(h)
     return hits
 
 
-def confidence(best):
+# ---------------------------------------------------------------- answer
+def evidence(hits):
+    """The number the gate and the meter use: best cosine among the passages sent to the model."""
+    if not hits:
+        return 0.0
+    return max(h["score"] for h in hits[:config.SEND_K])
+
+
+def confidence(best, threshold=None):
+    threshold = config.GATE_THRESHOLD if threshold is None else threshold
     if best >= config.GREEN_AT:
         return "green"
-    if best >= config.GATE_THRESHOLD:
+    if best >= threshold:
         return "amber"
     return "red"
 
@@ -55,17 +182,39 @@ def tag(h):
     return f"[{h['doc']}, p.{h['page']}]"
 
 
+def _rerank_gate(hits):
+    """With the re-ranker on, also refuse when no passage is judged relevant at all."""
+    rel = [h["rerank"] for h in hits if "rerank" in h]
+    return bool(config.USE_RERANK and rel and max(rel) < config.RERANK_FLOOR)
+
+
+def _clean_tags(text, passages):
+    """Keep only tags that name a passage we sent; fix slips like '[Doc p.5]' or '[Doc, page 5]'."""
+    valid = {(h["doc"], h["page"]) for h in passages}
+    text = re.sub(r"\[([^\[\]]+?),?\s*(?:p\.|page)\s*(\d+)\]", r"[\1, p.\2]", text)
+
+    def fix(m):
+        d, p = m.group(1).strip(), int(m.group(2))
+        if (d, p) in valid:
+            return f"[{d}, p.{p}]"
+        same = [h for h in passages if h["doc"] == d]
+        return tag(min(same, key=lambda h: abs(h["page"] - p))) if same else ""
+    return re.sub(r"\[([^\[\]]+?), p\.(\d+)\]", fix, text)
+
+
 def answer(question, model=None, threshold=None, use_gate=True):
     t0 = time.time()
     model = model or config.LLM_MODEL
     threshold = config.GATE_THRESHOLD if threshold is None else threshold
+    if threshold < 0:            # eval.py --no-gate passes -1: no refusal gate at all
+        use_gate = False
     hits = retrieve(question)
-    best = hits[0]["score"] if hits else 0.0
+    best = evidence(hits)
     out = {"question": question, "hits": hits, "best": best, "safety": is_safety(question),
-           "confidence": confidence(best), "refused": False, "tokens": 0}
+           "confidence": confidence(best, threshold), "refused": False, "tokens": 0, "model": model}
 
     # The gate runs BEFORE the model: weak evidence never reaches the LLM.
-    if use_gate and best < threshold:
+    if use_gate and (best < threshold or _rerank_gate(hits)):
         out.update(answer=config.REFUSAL, refused=True, confidence="red", seconds=round(time.time() - t0, 2))
         return out
 
@@ -73,23 +222,27 @@ def answer(question, model=None, threshold=None, use_gate=True):
     context = "\n\n".join(f"Passage {i + 1} {tag(h)}:\n{h['text']}" for i, h in enumerate(passages))
     user = f"Passages:\n{context}\n\nQuestion: {question}"
     if out["safety"]:
-        user += "\nThis is a safety question: list the manual's emergency steps first, in order."
+        user += "\nThis is a safety question: list the manual's emergency steps first, as a numbered list, in order."
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     opts = {"num_ctx": config.NUM_CTX, "temperature": config.TEMPERATURE}
     try:
         resp = ollama.chat(model=model, messages=msgs, options=opts)
-    except Exception as e:  # model not pulled -> fall back instead of crashing the UI
+    except Exception as e:  # noqa: BLE001  model not pulled -> fall back instead of crashing the UI
         if model == config.FALLBACK_MODEL or "not found" not in str(e).lower():
             raise
         model = config.FALLBACK_MODEL
         resp = ollama.chat(model=model, messages=msgs, options=opts)
     out["model"] = model
     text = resp["message"]["content"].strip()
-    if config.REFUSAL.lower().rstrip(".") in text.lower():
-        out["refused"] = True
+    if text.lower().startswith(config.REFUSAL.lower().rstrip(".")) and len(text) < 60:
+        out.update(refused=True, confidence="red")
         text = config.REFUSAL
-    elif out["safety"]:
-        text += "\n\n" + config.SAFETY_NOTE
+    else:
+        text = _clean_tags(text, passages)
+        if not re.search(r"\[[^\[\]]+, p\.\d+\]", text):      # every answer carries at least one source
+            text = text.rstrip() + " " + tag(passages[0])
+        if out["safety"]:
+            text += "\n\n" + config.SAFETY_NOTE
     out.update(answer=text, tokens=resp.get("eval_count", 0), seconds=round(time.time() - t0, 2))
     return out
 
@@ -97,7 +250,7 @@ def answer(question, model=None, threshold=None, use_gate=True):
 if __name__ == "__main__":
     q = " ".join(sys.argv[1:]) or "Is mineral mining allowed in Antarctica?"
     r = answer(q)
-    print(f"[{r['confidence']}] best={r['best']}  {r['seconds']}s")
+    print(f"[{r['confidence']}] best={r['best']}  {r['seconds']}s  model={r['model']}")
     print(r["answer"])
     for h in r["hits"]:
-        print(f"  {h['score']:.3f} {tag(h)}")
+        print(f"  cos={h['score']:.3f} rr={h.get('rerank', '-')} {tag(h)}")

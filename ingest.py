@@ -36,6 +36,7 @@ except ImportError:
 CHUNK_WORDS = getattr(config, "CHUNK_WORDS", 380)      # about 500 tokens
 OVERLAP_WORDS = getattr(config, "OVERLAP_WORDS", 60)
 EMBED_MODEL = getattr(config, "EMBED_MODEL", "nomic-embed-text")
+COLLECTION = getattr(config, "COLLECTION", COLLECTION)
 FAKE = os.environ.get("FIELDBOOK_FAKE") == "1"
 
 # File name in library/  ->  label shown in citations, e.g. [Madrid Protocol 1991, p.5]

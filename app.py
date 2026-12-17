@@ -1258,9 +1258,6 @@ with left:
                                     key=f"upm{SS.get('up_n', 0)}", label_visibility="collapsed")
             if ups2:
                 upload_pdfs(ups2)
-        with st.popover("🎙️ Speak (offline)", width="content"):
-            st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}",
-                           on_change=heard)
 
 # Keep the newest message in view: scroll the conversation pane to the bottom whenever it grows,
 # unless the reader has scrolled up to read something older.
@@ -1305,7 +1302,21 @@ _components.html("""<script>
 </script>""", height=0)
 
 
-typed = st.chat_input("Ask the agent about polar rules, permits, safety or the generator…", max_chars=2000)
+typed = st.chat_input("Ask the agent about polar rules, permits, safety or the generator…", max_chars=2000,
+                      accept_audio=True, key="ask")
+if typed is not None and not isinstance(typed, str):        # spoken question: mic button inside the chat box
+    spoken = getattr(typed, "audio", None) or (typed.get("audio") if isinstance(typed, dict) else None)
+    words = (getattr(typed, "text", None) or "").strip()
+    if spoken is not None and not words:
+        try:
+            import voice
+            with st.spinner("Listening back to your question (offline)…"):
+                words = voice.transcribe(spoken.getvalue()).strip()
+        except Exception as e:  # noqa: BLE001
+            SS.setdefault("notices", []).append(f"Voice input failed: {e}")
+        if not words:
+            st.toast("I couldn't hear a question in that recording. Try again a bit closer.")
+    typed = words or None
 question = SS.pop("pending", None) or typed
 if question is not None:
     history = [x for x in SS.chat]

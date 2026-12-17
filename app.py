@@ -15,16 +15,23 @@ import app_backend as fb
 from ui_icons import icon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+DEMO = os.environ.get("FIELDBOOK_DEMO", "") == "1"  # shows the refusal-gate slider
 st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", layout="wide")
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
     "Day":   {"bg": "#ffffff", "panel": "#f3f5f8", "card": "#ffffff", "text": "#0b0f14", "muted": "#3d4a5a",
-              "accent": "#0057d9", "border": "#c9d2de", "ok": "#0a7a32", "warn": "#b00020"},
+              "accent": "#0057d9", "border": "#c9d2de", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+              "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
+              "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
     "Night": {"bg": "#0b0f14", "panel": "#121821", "card": "#161e29", "text": "#f2f5f9", "muted": "#b7c3d1",
-              "accent": "#5fb4ff", "border": "#2c3a4c", "ok": "#4ade80", "warn": "#ff6b6b"},
+              "accent": "#5fb4ff", "border": "#2c3a4c", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
+              "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
+              "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
     "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
-              "accent": "#ff2a2a", "border": "#5a0d0d", "ok": "#ff6a6a", "warn": "#ff0000"},
+              "accent": "#ff2a2a", "border": "#5a0d0d", "ok": "#ff6a6a", "warn": "#ff0000", "onacc": "#000000",
+              "refbg": "#140000", "reftx": "#ff5c5c", "refbd": "#7a1010", "safbg": "#3d0000", "saftx": "#ff8080",
+              "jurbg": "#260800", "jurtx": "#ff7a4d", "jurbd": "#a02a00"},
 }
 SS = st.session_state
 SS.setdefault("theme", "Night")
@@ -52,19 +59,19 @@ def cursor_url(color: str) -> str:
 
 def inject_css(t: dict, big: bool, dim: float) -> None:
     scale = 1.38 if big else 1.15
+    page_filter = {"Day": "none", "Night": "invert(.92) hue-rotate(180deg) contrast(1.05)",
+                   "Red": "invert(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.85)"}[SS.theme]
     st.markdown(f"""<style>{font_css()}
 :root {{ --bg:{t['bg']}; --panel:{t['panel']}; --card:{t['card']}; --text:{t['text']}; --muted:{t['muted']};
-        --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; }}
+        --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; --onacc:{t['onacc']};
+        --refbg:{t['refbg']}; --reftx:{t['reftx']}; --refbd:{t['refbd']}; --safbg:{t['safbg']}; --saftx:{t['saftx']};
+        --jurbg:{t['jurbg']}; --jurtx:{t['jurtx']}; --jurbd:{t['jurbd']}; }}
 html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
 [data-testid=stIconMaterial], .material-symbols-rounded {{ font-family:'Material Symbols Rounded' !important; }}
 [data-testid=stToolbarActions], [data-testid=stMainMenu], [data-testid=stAppDeployButton], [data-testid=stDecoration], footer {{ display:none !important; }}
 [data-testid=stExpandSidebarButton], [data-testid=stSidebarCollapsedControl], [data-testid=stSidebarCollapseButton] {{ visibility:visible !important; display:flex !important; color:var(--text) !important; z-index:1000001; }}
 .block-container {{ padding-top:2.2rem; max-width:1500px; }}
 h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; }}
-[data-baseweb=slider] [role=slider] {{ background:var(--accent) !important; box-shadow:none !important; }}
-[data-baseweb=slider] > div > div > div {{ background:var(--accent) !important; }}
-label[data-baseweb=checkbox] input:checked + div, [data-testid=stCheckbox] input:checked + div {{ background:var(--accent) !important; }}
-[data-baseweb=radio] div:first-child {{ border-color:var(--accent); }}
 .stButton > button p {{ white-space:normal; line-height:1.25; }}
 .stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem;
          cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
@@ -88,22 +95,22 @@ input, textarea, [data-baseweb=select] > div {{ background:var(--card) !importan
         position:relative; overflow:hidden; }}
 .stButton > button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
         box-shadow:0 6px 18px -8px var(--accent); color:var(--accent); }}
-.stFormSubmitButton > button {{ background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700; }}
-.stFormSubmitButton > button:hover {{ color:var(--bg); }}
+.stFormSubmitButton > button {{ background:var(--accent); color:var(--onacc); border-color:var(--accent); font-weight:700; }}
+.stFormSubmitButton > button:hover {{ color:var(--onacc); filter:brightness(1.1); }}
 [data-testid=stExpander] details, [data-testid=stForm] {{ border-radius:var(--r); border:1px solid var(--border); background:var(--card); }}
 .card {{ background:var(--card); border:1.5px solid var(--border); border-radius:var(--r); padding:1.1rem 1.3rem;
         margin:.4rem 0 1rem; transition:box-shadow .2s, transform .2s; animation:fadein .35s ease; }}
 .card:hover {{ box-shadow:0 10px 28px -14px var(--accent); }}
 .card h4 {{ margin:0 0 .5rem; display:flex; gap:.5rem; align-items:center; color:var(--text); }}
 .card .body {{ font-size:{1.08*scale}rem; line-height:1.6; }}
-.refusal {{ background:repeating-linear-gradient(135deg, #8a8f98 0 2px, transparent 2px 10px), #50565f;
-        color:#f2f2f2; border:2px dashed #b0b5bd; }}
-.refusal h4, .refusal p {{ color:#f5f5f5 !important; }}
-.safety {{ background:#b00020; color:#fff; border:2px solid #ff4d4d; }}
-.safety h4, .safety li, .safety p {{ color:#fff !important; }}
-.juris {{ background:#ffe14d; color:#1a1400; border:2px solid #c9a800; }}
-.juris h4, .juris p, .juris b {{ color:#1a1400 !important; }}
-sup.cite {{ background:var(--accent); color:var(--bg); border-radius:6px; padding:0 .35em; font-weight:700; font-size:.75em; }}
+.refusal {{ background:repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 10px), var(--refbg);
+        color:var(--reftx); border:2px dashed var(--refbd); }}
+.refusal h4, .refusal p, .refusal * {{ color:var(--reftx) !important; }}
+.safety {{ background:var(--safbg); color:var(--saftx); border:2px solid var(--warn); }}
+.safety h4, .safety li, .safety p, .safety * {{ color:var(--saftx) !important; }}
+.juris {{ background:var(--jurbg); color:var(--jurtx); border:2px solid var(--jurbd); }}
+.juris h4, .juris p, .juris b, .juris * {{ color:var(--jurtx) !important; }}
+sup.cite {{ background:var(--accent); color:var(--onacc) !important; border-radius:6px; padding:0 .35em; font-weight:700; font-size:.75em; }}
 .pill {{ display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; padding:.15rem .7rem;
         border:1.5px solid var(--border); font-size:.85em; margin:.15rem .25rem .15rem 0; color:var(--text); }}
 .pill.ok {{ border-color:var(--ok); color:var(--ok); }} .pill.bad {{ border-color:var(--warn); color:var(--warn); }}
@@ -117,6 +124,44 @@ button.hold-arm::after {{ content:""; position:absolute; left:0; bottom:0; heigh
         transform-origin:left; animation:holdfill 1.2s linear forwards; }}
 @keyframes holdfill {{ from {{ transform:scaleX(0); }} to {{ transform:scaleX(1); }} }}
 .viewer-h {{ font-weight:700; font-size:1.1rem; margin:.3rem 0 .6rem; display:flex; gap:.4rem; align-items:center; }}
+input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opacity:.9 !important; }}
+.stButton > button p {{ color:var(--text) !important; }}
+.stButton > button:hover p {{ color:var(--accent) !important; }}
+.stButton > button[kind=primary], .stButton > button[data-testid=stBaseButton-primary] {{ background:var(--accent); border-color:var(--accent); }}
+.stButton > button[kind=primary] p, .stButton > button[data-testid=stBaseButton-primary] p,
+.stFormSubmitButton > button p, .stFormSubmitButton > button:hover p {{ color:var(--onacc) !important; }}
+[data-testid=stRadioOption] > div > div:first-child {{ background:transparent !important; border:2px solid var(--muted) !important; }}
+[data-testid=stRadioOption][data-selected=true] > div > div:first-child {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
+[data-testid=stRadioOption][data-selected=true] > div > div:first-child > div {{ background:var(--onacc) !important; }}
+[data-testid=stCheckbox] label > div:first-of-type {{ background:var(--border) !important; }}
+[data-testid=stCheckbox][data-selected=true] label > div:first-of-type {{ background:var(--accent) !important; }}
+[data-testid=stCheckbox] label > div:first-of-type > div {{ background:var(--text) !important; }}
+[data-testid=stCheckbox][data-selected=true] label > div:first-of-type > div {{ background:var(--onacc) !important; }}
+[data-testid=stSlider] [role=group] > div > div:first-child {{ background:var(--border) !important; }}
+[data-testid=stSlider] [role=group] > div > div[style*=translate] {{ background:var(--accent) !important; border-color:var(--accent) !important; box-shadow:none !important; }}
+[data-testid=stSliderThumbValue] p, [data-testid=stSliderTickBar] p {{ color:var(--text) !important; }}
+[data-testid=stExpander] summary, [data-testid=stExpander] summary * {{ color:var(--text) !important; }}
+[data-testid=stProgress] [role=progressbar] > div > div > div {{ background:var(--accent) !important; }}
+[data-testid=stAlertContainer] {{ border-radius:var(--r); }}
+[data-testid=InputInstructions] {{ display:none !important; }}
+[data-testid=stImage] img {{ border-radius:8px; filter:{page_filter}; }}
+[data-testid=stExpander] details, [data-testid=stExpander] summary, [data-testid=stExpander] details[open] > summary,
+[data-testid=stExpanderDetails] {{ background:var(--card) !important; color:var(--text) !important; }}
+[data-testid=stExpander] summary:hover, [data-testid=stExpander] summary:hover * {{ color:var(--accent) !important; }}
+[data-baseweb=select] > div, [data-baseweb=select] > div * {{ background:var(--card) !important; color:var(--text) !important; }}
+[data-baseweb=select] svg {{ fill:var(--text) !important; color:var(--text) !important; }}
+[data-baseweb=popover] ul, [data-baseweb=popover] li, [data-baseweb=menu], [role=listbox], [role=option] {{ background:var(--card) !important; color:var(--text) !important; }}
+[role=option]:hover, [role=option][aria-selected=true] {{ background:var(--panel) !important; color:var(--accent) !important; }}
+[data-testid=stFileUploaderDropzone] {{ background:var(--panel) !important; border:2px dashed var(--border) !important; border-radius:var(--r) !important; }}
+[data-testid=stFileUploaderDropzone] *, [data-testid=stFileUploaderFile] * {{ color:var(--text) !important; }}
+[data-testid=stFileUploaderDropzone] button {{ background:var(--card) !important; border:1.5px solid var(--border) !important; }}
+[data-testid=stTooltipIcon] svg, [data-testid=stTooltipHoverTarget] svg {{ color:var(--muted) !important; stroke:var(--muted) !important; }}
+[data-testid=stCode] pre, [data-testid=stPopoverBody] {{ background:var(--panel) !important; color:var(--text) !important; }}
+[data-testid=stSelectbox] [role=group] {{ background:var(--card) !important; border:2px solid var(--border) !important; border-radius:var(--r) !important; overflow:hidden; }}
+[data-testid=stSelectbox] [role=group]:focus-within {{ border-color:var(--accent) !important; }}
+[data-testid=stSelectbox] input {{ background:transparent !important; border:0 !important; border-radius:0 !important; }}
+[data-testid=stSelectbox] button {{ background:transparent !important; color:var(--text) !important; }}
+[data-testid=stSelectbox] button svg {{ color:var(--text) !important; fill:var(--text) !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -159,10 +204,8 @@ with st.sidebar:
     dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
     safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
 
-    with st.expander("Model and gate"):
+    with st.expander("Model"):
         model = st.selectbox("Model", fb.MODELS)
-        threshold = st.slider("Gate threshold", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05,
-                              help="Below this best-passage score the app refuses instead of guessing.")
 
     st.markdown(f"#### {icon('book-open', 18)} Library", unsafe_allow_html=True)
     docs = fb.loaded_docs()
@@ -172,6 +215,29 @@ with st.sidebar:
         st.markdown(f"<div style='margin:.2rem 0'>{icon('file-text', 15)} <b>{html.escape(d['label'])}</b><br>"
                     f"<span class='pill acc'>{icon('map-pin', 13)} {html.escape(d['tag'])}</span>"
                     f"<span class='pill'>{d['pages']} pages</span></div>", unsafe_allow_html=True)
+    with st.expander("Add PDFs to the library", expanded=not docs):
+        ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
+                               key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
+        if ups and st.button("Add to library", width="stretch"):
+            for u in ups:
+                try:
+                    _, msg = fb.add_pdf(u.name, u.getvalue())
+                    st.toast(msg)
+                except ValueError as e:
+                    st.error(str(e))
+            SS.up_n = SS.get("up_n", 0) + 1
+            SS.needs_index = True
+            st.rerun()
+        if SS.get("needs_index"):
+            st.caption("New PDFs added. Rebuild the index so answers can use them.")
+        if st.button("Rebuild index", width="stretch", type="primary" if SS.get("needs_index") else "secondary"):
+            with st.spinner("Indexing the library (can take a minute)…"):
+                ok, out = fb.reindex()
+            SS.needs_index = not ok
+            (st.success if ok else st.warning)("Index rebuilt." if ok else out)
+            if ok:
+                with st.popover("ingest.py output"):
+                    st.code(out)
     if docs:
         with st.expander("Remove a document"):
             st.caption("Press and hold for 1.2 s. The PDF moves to library/_removed/; re-run ingest.py after.")
@@ -227,6 +293,16 @@ with left:
         question = qc.text_input("Question", key="qbox", label_visibility="collapsed",
                                  placeholder="Type a question and press Enter")
         asked = bc.form_submit_button("Ask", width="stretch")
+
+    if DEMO:  # slider only in demo runs: $env:FIELDBOOK_DEMO="1"
+        g1, g2 = st.columns([2, 3])
+        threshold = g1.slider("Refusal gate", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05, key="gate",
+                              help="Below this best-passage score the app refuses instead of guessing.")
+        g2.markdown(f"<div style='color:var(--muted);font-size:.9em;padding-top:1.9rem'>"
+                    f"{icon('shield-alert', 15)} Higher = stricter: refuses more often. Lower = answers more.</div>",
+                    unsafe_allow_html=True)
+    else:
+        threshold = float(fb.DEFAULT_THRESHOLD)
 
     if SS.pop("auto_ask", False) and SS.qbox.strip():
         asked, question = True, SS.qbox
@@ -305,7 +381,7 @@ with left:
         else:
             body, srcs = numbered_sources(r)
             SS.srcs = srcs
-            safety_q = res["safety"] and (any(w in res["q"].lower() for w in fb.SAFETY_WORDS)
+            safety_q = res["safety"] and (bool(r.get("safety")) or any(w in res["q"].lower() for w in fb.SAFETY_WORDS)
                                           or any(fb.doc_tag(s["doc"]) == "Field safety" for s in srcs))
             if safety_q:
                 warns = []

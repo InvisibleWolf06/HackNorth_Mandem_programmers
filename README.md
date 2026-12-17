@@ -28,7 +28,7 @@ Everything runs on one laptop with a local model, with Wi-Fi off.
 | `antarctic_treaty_1959.pdf` | Antarctic Treaty 1959 |
 | `madrid_protocol_1991.pdf` | Protocol on Environmental Protection to the Antarctic Treaty (Madrid Protocol) 1991 |
 | `svalbard_treaty_1920.pdf` | Svalbard Treaty 1920 |
-| `svalbard_environmental_protection_act.pdf` | Svalbard Environmental Protection Act 2001 (English, unofficial) |
+| `svalbard_environmental_protection_act.pdf` | Svalbard Env. Protection Act (2001, English, unofficial) |
 | `polar_expeditions_manual.pdf` | RGS Polar Expeditions Manual, 4th ed. 2003 |
 | `honda_eu2200i_manual.pdf` | Honda EU2200i generator owner's manual |
 
@@ -53,6 +53,13 @@ Test mode without models (UI and scorer only, scores are not real):
 
 ```bat
 set FIELDBOOK_FAKE=1
+streamlit run app.py
+```
+
+Demo mode adds a refusal-gate slider under the question box (normal runs use `GATE_THRESHOLD` from `config.py`):
+
+```bat
+set FIELDBOOK_DEMO=1
 streamlit run app.py
 ```
 

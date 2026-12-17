@@ -16,7 +16,27 @@ from ui_icons import icon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEMO = os.environ.get("FIELDBOOK_DEMO", "") == "1"  # shows the refusal-gate slider
-st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", layout="wide", initial_sidebar_state="collapsed")
+import base64 as _b64
+from pathlib import Path as _P
+_ASSETS = _P(__file__).with_name("assets")
+try:
+    from PIL import Image as _Im
+    _FAV = _Im.open(_ASSETS / "favicon.png")
+except Exception:  # noqa: BLE001
+    _FAV = "🧭"
+st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon=_FAV, layout="wide", initial_sidebar_state="collapsed")
+try:
+    LOGO = "data:image/png;base64," + _b64.b64encode((_ASSETS / "logo.png").read_bytes()).decode()
+except OSError:
+    LOGO = ""
+
+
+def logo_html(size: int = 40) -> str:
+    """The Fieldbook mark (book, peak and pole star), with the star twinkling and a slow sheen."""
+    if not LOGO:
+        return icon('compass', size)
+    return (f"<span class='fblogo' style='width:{size}px;height:{size}px'><img src='{LOGO}' alt='Fieldbook'>"
+            f"<i class='tw'>✦</i><b class='sheen'></b></span>")
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
@@ -515,6 +535,20 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "[data-testid=stChatInput] > div { background:transparent !important; }"
  ".stButton button { border-radius:12px !important; }"
  "section[data-testid=stSidebar] { background:rgba(12,10,20,.85) !important; }"
+ ".fblogo { position:relative; display:inline-block; flex:none; border-radius:24%; overflow:hidden; margin-right:.15rem;"
+ " box-shadow:0 0 0 1px rgba(255,255,255,.12), 0 6px 22px -6px rgba(96,165,250,.7); animation:logoglow 4.5s ease-in-out infinite; }"
+ ".fblogo img { width:100%; height:100%; display:block; animation:logobob 6s ease-in-out infinite; }"
+ ".fblogo .tw { position:absolute; left:50%; top:19%; transform:translate(-50%,-50%) scale(.6); font-style:normal; color:#fff;"
+ " font-size:46%; line-height:1; text-shadow:0 0 6px #fff, 0 0 14px #93c5fd; animation:twinkle 2.6s ease-in-out infinite; pointer-events:none; }"
+ ".fblogo .sheen { position:absolute; inset:-40%; background:linear-gradient(115deg, transparent 42%, rgba(255,255,255,.38) 50%, transparent 58%);"
+ " transform:translateX(-120%); animation:sheen 5.5s ease-in-out infinite; pointer-events:none; }"
+ "@keyframes twinkle { 0%,100% { opacity:.25; transform:translate(-50%,-50%) scale(.55) rotate(0deg); }"
+ " 45% { opacity:1; transform:translate(-50%,-50%) scale(1.25) rotate(45deg); } 60% { opacity:.8; transform:translate(-50%,-50%) scale(.9) rotate(60deg); } }"
+ "@keyframes sheen { 0%,55% { transform:translateX(-120%); } 85%,100% { transform:translateX(120%); } }"
+ "@keyframes logoglow { 50% { box-shadow:0 0 0 1px rgba(255,255,255,.18), 0 8px 30px -4px rgba(147,197,253,.95); } }"
+ "@keyframes logobob { 50% { transform:scale(1.04); } }"
+ "@media (prefers-reduced-motion: reduce) { .fblogo, .fblogo * { animation:none !important; } }"
+
  ".codeview { background:#0d0b16; border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:.6rem 0; max-height:520px;"
  " overflow:auto; font-family:var(--mono) !important; font-size:.8rem; line-height:1.55; }"
  ".codeview .cl { display:flex; gap:.9rem; padding:0 .9rem; white-space:pre; color:#e6e1ff; }"
@@ -604,7 +638,7 @@ def upload_pdfs(ups) -> None:
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown(f"<div style='font-size:1.25rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 24)} Fieldbook</div>"
+    st.markdown(f"<div style='font-size:1.25rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{logo_html(30)} Fieldbook</div>"
 , unsafe_allow_html=True)
     st.caption("Workspace settings")
 
@@ -1079,7 +1113,7 @@ def gauge(label: str, value: str, cls: str = "", title: str = "") -> str:
 
 st.markdown(
     f"<div class='topbar'><div class='brand'><span class='dots'><i></i><i></i><i></i></span>"
-    f"<div class='mark'>{icon('compass', 20)}</div><div>"
+    f"{logo_html(48)}<div>"
     f"<b>Fieldbook</b><small>Polar field librarian · runs on this laptop</small></div></div>"
     f"<div class='gauges'>"
     + gauge("Model", f"<i class='led'></i>{html.escape(S_['model'])}", live)

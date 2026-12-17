@@ -4,3 +4,4 @@ voices/
 __pycache__/
 library/_previous/
 library/_removed/
+launcher.log

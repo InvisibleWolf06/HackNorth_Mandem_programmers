@@ -62,7 +62,7 @@ streamlit run app.py
 
 ## Evaluation
 
-25 questions in `eval/questions.csv`: 20 answerable (about 4 per document, plus one Svalbard + Antarctica question, id 6) and 5 that are not in the library (ids 21-25).
+30 questions in `eval/questions.csv`: 25 answerable (about 4 per document, ids 26-30 cover the newer PDFs, and id 6 spans Svalbard + Antarctica) and 5 that are not in the library (ids 21-25).
 
 ```bat
 python eval.py
@@ -72,7 +72,7 @@ python eval.py --no-gate --label "no gate"
 A question counts as correct when the app answers and cites the gold document within one page of the gold page.
 A refusal question counts as correct only when the app refuses. Results go to `eval/results.csv` and `eval/scores.csv`.
 
-Measured on 17 Dec 2026 on the team laptop (RTX 3050, Qwen2.5 3B via Ollama, Wi-Fi off), with `python sweep.py`:
+Measured on 17 Dec 2026 on the team laptop (RTX 3050, Qwen2.5 3B via Ollama, Wi-Fi off), on the original 25 questions, with `python sweep.py`:
 
 | Setting | Correct | Refusals | Wrong guesses | Avg s |
 | --- | --- | --- | --- | --- |
@@ -84,7 +84,7 @@ Measured on 17 Dec 2026 on the team laptop (RTX 3050, Qwen2.5 3B via Ollama, Wi-
 | chunk 500 + gate 0.55 | 19/20 | 5/5 | 1 | 1.8 |
 | chunk 500 + gate 0.72 | 19/20 | 5/5 | 1 | 1.3 |
 
-**Shipped setting:** 500-token chunks, dense search with nomic-embed-text, refusal gate at 0.65: **19/20 correct, 5/5 refusals, 1.3 s per answer.**
+**Shipped setting:** 500-token chunks, dense search with nomic-embed-text, refusal gate at 0.60. On the original 25 questions: **19/20 correct, 5/5 refusals, 1.3 s per answer.** On the full 30-question set through the chat agent: **23/25 correct, 5/5 refusals, about 3.5 s per answer** (the extra time is the follow-up and spelling layer).
 
 What the table shows:
 - The plain model cannot cite a page, so none of its answers count. It also invented an answer to one out-of-library question.

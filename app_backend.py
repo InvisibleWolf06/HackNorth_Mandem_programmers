@@ -50,7 +50,19 @@ except Exception:  # noqa: BLE001
 
 DEFAULT_THRESHOLD = getattr(config, "GATE_THRESHOLD", 0.55)
 GREEN_AT = getattr(config, "GREEN_AT", DEFAULT_THRESHOLD + 0.15)
-MODELS = ["llama3.2:3b", "qwen2.5:3b"]
+def _installed_models() -> list[str]:
+    """Chat models pulled in Ollama, the configured one first (embedding models left out)."""
+    first = getattr(config, "LLM_MODEL", "qwen2.5:3b")
+    try:
+        import ollama
+        names = [m.model for m in ollama.list().models if "embed" not in m.model]
+    except Exception:  # noqa: BLE001
+        names = []
+    names = [n.removesuffix(":latest") for n in names]
+    return [first] + [n for n in names if n != first]
+
+
+MODELS = _installed_models()
 
 
 def _label(name: str) -> str:

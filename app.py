@@ -213,6 +213,10 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 .stDialog > div {{ margin-top:0 !important; }}
 .stDialog [role=dialog] h2, .stDialog [role=dialog] [data-testid=stHeading] {{ font-size:1rem !important; margin:0 !important; padding:0 !important; }}
 .stDialog [role=dialog] {{ padding-top:.4rem !important; }}
+[data-testid=stBottom], [data-testid=stBottom] > div, [data-testid=stBottomBlockContainer] {{ background:var(--bg) !important; }}
+[data-testid=stChatInput] {{ border:2px solid var(--accent) !important; border-radius:var(--r) !important; background:var(--card) !important; }}
+[data-testid=stChatInput] textarea {{ font-size:{1.1*scale}rem !important; color:var(--text) !important; }}
+[data-testid=stChatMessage] {{ background:transparent !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -371,6 +375,10 @@ def show_examples(prefix: str) -> None:
 def show_answer(res: dict, t: int) -> None:
     if res["kind"] == "chat":
         st.markdown(res["text"])
+        if res.get("suggest"):
+            cols = st.columns(2)
+            for i, q in enumerate(res["suggest"]):
+                cols[i % 2].button(q, key=f"sg{t}_{i}", width="stretch", on_click=ask_now, args=(q,))
         return
     r = res["r"]
     for n in res.get("notes", []):

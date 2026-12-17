@@ -38,6 +38,7 @@ OVERLAP_WORDS = getattr(config, "OVERLAP_WORDS", 60)
 EMBED_MODEL = getattr(config, "EMBED_MODEL", "nomic-embed-text")
 COLLECTION = getattr(config, "COLLECTION", COLLECTION)
 FAKE = os.environ.get("FIELDBOOK_FAKE") == "1"
+SHORT_PAGE = 150                                        # words; shorter pages borrow from the next page
 
 # File name in library/  ->  label shown in citations, e.g. [Madrid Protocol 1991, p.5]
 DOC_NAMES = {
@@ -96,12 +97,17 @@ def read_pdf(path: Path):
     the same number the PDF viewer shows."""
     out = []
     with pymupdf.open(path) as doc:
-        for i, page in enumerate(doc, start=1):
-            text = clean(page.get_text("text"))
-            if len(text) < 30:          # blank or picture-only page
-                continue
-            for chunk in chunk_words(text.split()):
-                out.append((i, chunk))
+        pages = [clean(p.get_text("text")) for p in doc]
+    for i, text in enumerate(pages, start=1):
+        if len(text) < 30:          # blank or picture-only page
+            continue
+        words = text.split()
+        if len(words) < SHORT_PAGE and i < len(pages):
+            # short page (manual steps often run over a page break): add the start of the next page,
+            # the citation still points at this page
+            words += pages[i].split()[:SHORT_PAGE]
+        for chunk in chunk_words(words):
+            out.append((i, chunk))
     return out
 
 

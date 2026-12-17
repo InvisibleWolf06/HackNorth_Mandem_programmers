@@ -71,8 +71,13 @@ def language_of(text: str) -> str | None:
 def _llm(prompt: str, model: str | None) -> str:
     import config
     from llm_backend import ollama
-    r = ollama.chat(model=model or config.LLM_MODEL, options={"temperature": 0},
-                    messages=[{"role": "user", "content": prompt}])
+    msgs = [{"role": "user", "content": prompt}]
+    try:
+        r = ollama.chat(model=model or config.LLM_MODEL, options={"temperature": 0}, messages=msgs)
+    except Exception as e:  # noqa: BLE001  picked model not pulled
+        if "not found" not in str(e).lower():
+            raise
+        r = ollama.chat(model=config.FALLBACK_MODEL, options={"temperature": 0}, messages=msgs)
     return r["message"]["content"].strip()
 
 
@@ -91,6 +96,25 @@ def from_english(text: str, lang: str, model: str | None) -> str:
     out = _llm(f"Translate into {lang}. Keep the markers [1], [2] and so on exactly where they are. "
                f"Reply with the translation only.\n\n{plain}", model)
     return re.sub(r"\[(\d+)\]", lambda m: tags[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(tags) else "", out)
+
+
+def standalone(message: str, prev: str, model: str | None) -> str:
+    """Turns a follow-up into a full question with the local model ("and Antarctica?" -> "Can I ... in Antarctica?")."""
+    try:
+        out = _llm("Earlier question: " + prev + "\nFollow-up: " + message + "\n\nRewrite the follow-up as one complete, "
+                   "standalone question in English. Keep the earlier topic, but whatever the follow-up names (a new place, "
+                   "item or condition) replaces the matching part of the earlier question. Reply with the question only.",
+                   model)
+        out = out.strip().strip('"').splitlines()[0].strip()
+        return out if 3 <= len(out.split()) <= 60 else f"{message} ({prev})"
+    except Exception:  # noqa: BLE001
+        return f"{message} ({prev})"
+
+
+def suggestions(topic: str) -> list[str]:
+    t = topic.lower()
+    return [f"What are the rules about {t} in Svalbard?", f"What are the rules about {t} in Antarctica?",
+            f"What safety steps does the manual give for {t}?", f"What should I do if something goes wrong with {t}?"]
 
 
 def is_follow_up(message: str, history: list) -> bool:
@@ -130,7 +154,8 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     english = msg
     if lang:
         english = to_english(msg, lang, model)
-        notes.append(f"Translated from {lang}: *{english}*")
+        notes.append(f"Translated from {lang}{' (experimental)' if lang in EXPERIMENTAL else ''}: *{english}*. "
+                     "If that's not what you meant, ask in English.")
 
     if len(english) > MAX_CHARS:
         english = english[:MAX_CHARS].rsplit(" ", 1)[0]
@@ -142,15 +167,17 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         notes.append("Spelling fixed: " + ", ".join(changes[:4]))
         english = fixed
 
+    topic = None
     if len(re.findall(r"[A-Za-z]+", english)) <= 2 and not english.rstrip().endswith("?"):
-        english = f"What does the library say about {english.strip(' .!')}? Give the key rules or steps."
-        notes.append("Short topic: I looked up the key rules and steps.")
+        topic = english.strip(" .!")
+        english = f"What are the key rules and safety steps for {topic}?"
+        notes.append(f"Short topic, read as: *{english}*")
 
     searched = english
     prev = last_question(history)
     if prev and is_follow_up(english, history):
-        searched = f"{english} (follow-up to the earlier question: {prev})"
-        notes.append(f"Follow-up to: *{prev}*")
+        searched = standalone(english, prev, model)
+        notes.append(f"Follow-up, read as: *{searched}*")
 
     key = (searched.lower(), threshold, model, safety)
     if key in _CACHE:
@@ -161,6 +188,9 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         r["seconds"] = round(time.time() - t0, 2)
         _CACHE[key] = r
 
+    if topic and r["refused"]:      # a bare topic the library can't summarise: offer sharper questions
+        return {"kind": "chat", "searched": searched, "suggest": suggestions(topic),
+                "text": f"I couldn't find a clear answer for just *{topic}*. What would you like to know about it?"}
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if lang and not r["refused"]:
         try:

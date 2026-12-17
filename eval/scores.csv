@@ -25,3 +25,5 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-17 19:48,chunk 500 + gate 0.55,real,19/20,5/5,1.78,10.71,0
 2026-12-17 19:49,chunk 500 + gate 0.72,real,19/20,5/5,1.33,4.27,0
 2026-12-17 19:49,shipped,real,19/20,5/5,1.33,4.23,0
+2026-12-17 20:19,"chat agent build, 30 questions",real,23/25,5/5,3.4,7.88,0
+2026-12-17 20:21,"final chat agent, 30 questions",real,23/25,5/5,3.58,11.14,0

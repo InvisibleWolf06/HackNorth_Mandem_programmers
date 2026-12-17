@@ -26,6 +26,8 @@ SYSTEM = (
     "cite that article. "
     "If two passages come from different places (for example Svalbard and Antarctica) and their rules differ, "
     "answer for each place separately, each with its own tag; never merge them into one rule. "
+    "If the passages are about the topic but do not state the rule asked for, say so plainly and give what they do say; "
+    "never infer or invent a rule. "
     "Only if none of the passages is about the question, reply exactly: Not in the library. "
     "Keep the answer under 120 words."
 )

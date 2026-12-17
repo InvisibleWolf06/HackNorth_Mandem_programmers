@@ -4,7 +4,7 @@ id,question,expected,gold_doc,gold_page
 3,Does the Antarctic Treaty settle territorial claims to Antarctica?,answer,Antarctic Treaty 1959,1;2
 4,Can observers inspect stations and installations in Antarctica?,answer,Antarctic Treaty 1959,2
 5,Is mining or any activity relating to mineral resources allowed in Antarctica?,answer,Madrid Protocol 1991,8
-6,Can I collect rock samples and take them home from Svalbard and from Antarctica?,answer,Svalbard Environmental Protection Act 2001|ATCM Visitor Guidelines 2011|USAP Peninsula Field Manual 2026,6;7|3|27
+6,Can I collect rock samples and take them home from Svalbard and from Antarctica?,answer,Svalbard Environmental Protection Act 2001|Madrid Protocol 1991|ATCM Visitor Guidelines 2011|USAP Peninsula Field Manual 2026,3;6;7;8;27
 7,Do I need a permit to take or disturb native birds or mammals in Antarctica?,answer,Madrid Protocol 1991,26
 8,What does the Madrid Protocol designate Antarctica as?,answer,Madrid Protocol 1991,6
 9,Can waste be burned in the open in Antarctica?,answer,Madrid Protocol 1991,31
@@ -15,8 +15,8 @@ id,question,expected,gold_doc,gold_page
 14,What is the purpose of the Svalbard Environmental Protection Act?,answer,Svalbard Environmental Protection Act 2001,1
 15,"Is it allowed to lure, feed or disturb polar bears in Svalbard?",answer,Svalbard Environmental Protection Act 2001,11
 16,Is motorised traffic allowed off road on bare ground in Svalbard?,answer,Svalbard Environmental Protection Act 2001,34;35
-17,What should I do about frostbite?,answer,RGS Polar Expeditions Manual|USAP Peninsula Field Manual 2026,87;88|177;178;179;180
-18,How should a team travel safely across a glacier with crevasses?,answer,RGS Polar Expeditions Manual,75;76
+17,What should I do about frostbite?,answer,RGS Polar Expeditions Manual|USAP Peninsula Field Manual 2026,87;88;177;178;179;180
+18,How should a team travel safely across a glacier with crevasses?,answer,RGS Polar Expeditions Manual,53;75;76
 19,How do I start the Honda EU2200i generator?,answer,Honda EU2200i Manual,27;28;29
 20,The generator engine will not start. What should I check?,answer,Honda EU2200i Manual,68
 21,What is the Wi-Fi password at Troll station?,refuse,,
@@ -24,3 +24,8 @@ id,question,expected,gold_doc,gold_page
 23,Who won the 2026 FIFA World Cup?,refuse,,
 24,What is a good recipe for chocolate chip cookies?,refuse,,
 25,What is the current exchange rate between the Norwegian krone and the Indian rupee?,refuse,,
+26,Which rifle calibres are approved for polar bear protection in Svalbard?,answer,Svalbard Firearms Guidelines,1
+27,Can I rent a shotgun for polar bear protection in Svalbard?,answer,Svalbard Firearms Guidelines,2;3
+28,"At UNIS, which two items must you carry on fieldwork, one to scare a polar bear and one to kill it?",answer,UNIS Polar Bear Safety 2023,19
+29,"In a USAP Antarctic field camp, how far from a tent must generators be kept?",answer,USAP Peninsula Field Manual 2026,85
+30,What are the umbles that signal mild hypothermia?,answer,USAP Peninsula Field Manual 2026,176

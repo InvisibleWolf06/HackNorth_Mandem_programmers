@@ -20,12 +20,12 @@ st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", 
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
-    "Day":   {"bg": "#f7f8fa", "panel": "#ffffff", "card": "#ffffff", "text": "#0f172a", "muted": "#526077",
-              "accent": "#2563eb", "border": "#e2e6ec", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+    "Day":   {"bg": "#dde4ec", "panel": "#f3f6f9", "card": "#ffffff", "text": "#15202e", "muted": "#4d5b6e",
+              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e4e9ef, #cfd9e4 45%, #dbe3ec 70%, #c9d4e0", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
               "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
-    "Night": {"bg": "#0c0e12", "panel": "#12151b", "card": "#161a21", "text": "#e9edf2", "muted": "#98a2b3",
-              "accent": "#7cb4ff", "border": "#252b35", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
+    "Night": {"bg": "#1d2633", "panel": "#212b39", "card": "#263242", "text": "#e8edf4", "muted": "#a3b0c2",
+              "accent": "#8fb8e8", "border": "#354358", "g": "#18202b, #233041 40%, #2c3b51 65%, #1c2531", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
               "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
               "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
     "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
@@ -79,9 +79,9 @@ header[data-testid=stHeader] * {{ pointer-events:auto; }}
 [data-testid=stSidebarUserContent] {{ padding-top:0 !important; }}
 [data-testid=stExpandSidebarButton] {{ position:fixed; top:.6rem; left:.6rem; }}
 .stButton button p {{ white-space:normal; line-height:1.25; }}
-.stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem;
-         cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
-.stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:url({cursor_url(t['accent'])}) 3 2, pointer; }}
+.stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem; isolation:isolate;
+          }}
+.stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:pointer; }}
 .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color:var(--text); }}
 .stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:400; }}
 .stApp label, .stApp label p, .stButton button p, .stFormSubmitButton > button p {{ font-weight:500 !important; font-size:{.92*scale}rem !important; }}
@@ -106,7 +106,7 @@ input, textarea, [data-baseweb=select] > div {{ background:var(--card) !importan
 [data-testid=stExpander] details, [data-testid=stForm] {{ border-radius:var(--r); border:1px solid var(--border); background:var(--card); }}
 .card {{ background:var(--card); border:1.5px solid var(--border); border-radius:var(--r); padding:1.1rem 1.3rem;
         margin:.4rem 0 1rem; transition:box-shadow .2s, transform .2s; animation:fadein .35s ease; }}
-.card:hover {{ box-shadow:0 10px 28px -14px var(--accent); }}
+
 .card h4 {{ margin:0 0 .5rem; display:flex; gap:.5rem; align-items:center; color:var(--text); }}
 .card .body {{ font-size:{1.08*scale}rem; line-height:1.6; }}
 .refusal {{ background:repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 2px, transparent 2px 10px), var(--refbg);
@@ -213,7 +213,7 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 .stDialog > div {{ margin-top:0 !important; }}
 .stDialog [role=dialog] h2, .stDialog [role=dialog] [data-testid=stHeading] {{ font-size:1rem !important; margin:0 !important; padding:0 !important; }}
 .stDialog [role=dialog] {{ padding-top:.4rem !important; }}
-[data-testid=stBottom], [data-testid=stBottom] > div, [data-testid=stBottomBlockContainer] {{ background:var(--bg) !important; }}
+[data-testid=stBottom], [data-testid=stBottom] > div, [data-testid=stBottomBlockContainer] {{ background:transparent !important; }}
 [data-testid=stChatInput] {{ border:2px solid var(--accent) !important; border-radius:var(--r) !important; background:var(--card) !important; }}
 [data-testid=stChatInput] textarea {{ font-size:{1.1*scale}rem !important; color:var(--text) !important; }}
 [data-testid=stChatMessage] {{ background:transparent !important; }}
@@ -235,7 +235,7 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 .chip.off .led {{ background:var(--warn); animation:none; }}
 @keyframes pulse {{ 50% {{ box-shadow:0 0 0 6px color-mix(in srgb, var(--ok) 0%, transparent); }} }}
 .hero {{ padding:1.6rem 1.7rem; border:1px solid var(--border); border-radius:16px; margin-bottom:.8rem;
-        background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--panel); }}
+        background:var(--panel); box-shadow:0 1px 2px rgba(0,0,0,.12); }}
 .hero h2 {{ margin:0 0 .4rem; font-size:1.65rem !important; font-weight:700 !important; letter-spacing:-.02em; }}
 .hero p {{ color:var(--muted) !important; margin:0 0 1rem; max-width:46rem; }}
 .caps {{ display:flex; flex-wrap:wrap; gap:.45rem; }}
@@ -285,6 +285,22 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 .juris {{ background:var(--card) !important; border:1px solid var(--border) !important; border-left:3px solid var(--jurbd) !important; }}
 .juris h4, .juris p, .juris b, .juris * {{ color:var(--text) !important; }}
 .juris h4 .lu {{ color:var(--jurbd) !important; }}
+/* ---------- background: slow grey-blue gradient on its own compositor layer, so scrolling stays smooth ---------- */
+.stApp::before {{ content:""; position:fixed; inset:-25%; z-index:-1; pointer-events:none;
+        background:linear-gradient(135deg, {t.get('g', t['bg'] + ', ' + t['bg'])});
+        animation:drift 60s ease-in-out infinite alternate; will-change:transform; }}
+@keyframes drift {{ 0% {{ transform:translate3d(0,0,0) rotate(0deg) scale(1); }}
+        50% {{ transform:translate3d(-6%,4%,0) rotate(8deg) scale(1.08); }}
+        100% {{ transform:translate3d(5%,-5%,0) rotate(-6deg) scale(1.04); }} }}
+[data-testid=stAppViewContainer], [data-testid=stMain], [data-testid=stHeader], .main {{ background:transparent !important; }}
+html, body, [data-testid=stMain], [data-testid=stAppViewContainer], [data-testid=stMainBlockContainer], .st-key-inspector > div {{
+        scroll-behavior:smooth; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }}
+[data-testid=stBottom] > div {{ background:linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent) 55%, transparent) !important; }}
+.topbar, .hero, .st-key-inspector, [data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) {{
+        background:color-mix(in srgb, var(--panel) 88%, transparent) !important; }}
+.card {{ box-shadow:0 1px 2px rgba(0,0,0,.10); }}
+.tstep, .card {{ animation-duration:.2s !important; }}
+.led {{ animation:none !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 

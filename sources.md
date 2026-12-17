@@ -13,10 +13,13 @@ Fieldbook answers only from the documents in `library/`. Each one is listed belo
 | `unis_safety_instruction_2018.pdf` | UNIS Safety Instruction for fieldwork and excursions (2018) | unis.no | Copyright UNIS. Freely published by UNIS; included for non-commercial, educational use. |
 | `aarhus_arctic_fieldwork_guide.pdf` | Safety instructions for fieldwork in the Arctic (Aarhus University, 2022) | bio.staff.au.dk | Copyright Aarhus University. Freely published; included for non-commercial, educational use. |
 | `usap_peninsula_field_manual_2026.pdf` | USAP Peninsula Field Manual 2026 | usap.gov | Prepared for the US National Science Foundation. US government work; check for contractor copyright before reuse. |
-| `antarctic_visitor_guidelines.pdf` | General Guidelines for Visitors to the Antarctic (IAATO layout) | assets.contentstack.io (IAATO copy) | Text adopted by the Antarctic Treaty Consultative Meeting. |
 | `atcm_visitor_guidelines_2011.pdf` | ATCM Resolution (2011), Guidelines for Visitors to the Antarctic | env.go.jp (Ministry of the Environment, Japan) | Official treaty-system text. |
 | `unis_polar_bear_safety_2023.pdf` | Introduction to polar bear safety (UNIS slides, 2023) | unis.no | Copyright UNIS. Included for non-commercial, educational use. Slides: little text. |
 | `svalbard_firearms_guidelines.pdf` | Governor of Svalbard's guidelines for firearms and scaring devices against polar bears (unofficial English translation) | sysselmesteren.no | Official guidance from the Governor of Svalbard; only the Norwegian version is binding. |
+| `nysmac_handbook_2023.pdf` | NySMAC Handbook and Agreements (Ny-Ålesund, May 2023) | nyalesundresearch.no | Published by the Ny-Ålesund Science Managers Committee; educational use. |
+| `awipev_station_rules_2015.pdf` | AWIPEV station rules, Ny-Ålesund (2015) | awipev.eu | Published by AWIPEV (AWI/IPEV); educational use. |
+| `acr_resqlink_plb_manual.pdf` | ACR ResQLink PLB-375 product support manual | dewolfmaritime.com (dealer copy) | Copyright ACR Electronics; included for non-commercial, educational use. |
+| `garmin_inreach_mini2_manual.pdf` | Garmin inReach Mini 2 owner's manual | static.garmin.com | Copyright Garmin; included for non-commercial, educational use. |
 
 ## Notes
 

@@ -50,10 +50,15 @@ DOC_NAMES = {
     "unis_safety_instruction_2018.pdf": "UNIS Safety Instruction 2018",
     "aarhus_arctic_fieldwork_guide.pdf": "Aarhus Arctic Fieldwork Guide",
     "usap_peninsula_field_manual_2026.pdf": "USAP Peninsula Field Manual 2026",
-    "antarctic_visitor_guidelines.pdf": "Antarctic Visitor Guidelines",
     "atcm_visitor_guidelines_2011.pdf": "ATCM Visitor Guidelines 2011",
     "unis_polar_bear_safety_2023.pdf": "UNIS Polar Bear Safety 2023",
     "svalbard_firearms_guidelines.pdf": "Svalbard Firearms Guidelines",
+    # station guidelines
+    "nysmac_handbook_2023.pdf": "NySMAC Handbook 2023",
+    "awipev_station_rules_2015.pdf": "AWIPEV Station Rules 2015",
+    # equipment manuals
+    "acr_resqlink_plb_manual.pdf": "ACR ResQLink PLB Manual",
+    "garmin_inreach_mini2_manual.pdf": "Garmin inReach Mini 2 Manual",
 }
 
 # Which region each document belongs to (used by conflict.py).
@@ -61,13 +66,14 @@ REGION = {
     "antarctic_treaty_1959.pdf": "Antarctica",
     "madrid_protocol_1991.pdf": "Antarctica",
     "usap_peninsula_field_manual_2026.pdf": "Antarctica",
-    "antarctic_visitor_guidelines.pdf": "Antarctica",
     "atcm_visitor_guidelines_2011.pdf": "Antarctica",
     "svalbard_treaty_1920.pdf": "Svalbard",
     "svalbard_environmental_protection_act.pdf": "Svalbard",
     "unis_safety_instruction_2018.pdf": "Svalbard",
     "unis_polar_bear_safety_2023.pdf": "Svalbard",
     "svalbard_firearms_guidelines.pdf": "Svalbard",
+    "nysmac_handbook_2023.pdf": "Svalbard",
+    "awipev_station_rules_2015.pdf": "Svalbard",
 }
 
 

@@ -24,3 +24,8 @@ id,question,expected,gold_doc,gold_page
 23,Who won the 2026 FIFA World Cup?,refuse,,
 24,What is a good recipe for chocolate chip cookies?,refuse,,
 25,What is the current exchange rate between the Norwegian krone and the Indian rupee?,refuse,,
+26,Which rifle calibres are approved for polar bear protection in Svalbard?,answer,Svalbard Firearms Guidelines,1
+27,Can I rent a shotgun for polar bear protection in Svalbard?,answer,Svalbard Firearms Guidelines,2;3
+28,"At UNIS, which two items must you carry on fieldwork, one to scare a polar bear and one to kill it?",answer,UNIS Polar Bear Safety 2023,19
+29,"In a USAP Antarctic field camp, how far from a tent must generators be kept?",answer,USAP Peninsula Field Manual 2026,85
+30,What are the umbles that signal mild hypothermia?,answer,USAP Peninsula Field Manual 2026,176

@@ -1,24 +1,24 @@
 id,question,expected,gold_doc,gold_page
-1,Can Antarctica be used for military purposes?,answer,Antarctic Treaty 1959,
-2,Does the Antarctic Treaty allow nuclear explosions or disposal of radioactive waste in Antarctica?,answer,Antarctic Treaty 1959,
-3,Does the Antarctic Treaty settle territorial claims to Antarctica?,answer,Antarctic Treaty 1959,
-4,Can observers inspect stations and installations in Antarctica?,answer,Antarctic Treaty 1959,
-5,Is mining or any activity relating to mineral resources allowed in Antarctica?,answer,Madrid Protocol 1991,
-6,Can I collect rock samples and take them home from Svalbard and from Antarctica?,answer,Svalbard Environmental Protection Act 2001|Madrid Protocol 1991,
-7,Do I need a permit to take or disturb native birds or mammals in Antarctica?,answer,Madrid Protocol 1991,
-8,What does the Madrid Protocol designate Antarctica as?,answer,Madrid Protocol 1991,
-9,Can waste be burned in the open in Antarctica?,answer,Madrid Protocol 1991,
-10,Which country has sovereignty over the Svalbard archipelago?,answer,Svalbard Treaty 1920,
-11,Do citizens of all treaty countries have equal fishing and hunting rights in Svalbard?,answer,Svalbard Treaty 1920,
-12,Can a naval base or fortification be built in Svalbard?,answer,Svalbard Treaty 1920,
-13,Do nationals of other countries have equal rights to carry on commercial and mining activities in Svalbard?,answer,Svalbard Treaty 1920,
-14,What is the purpose of the Svalbard Environmental Protection Act?,answer,Svalbard Environmental Protection Act 2001,
-15,"Is it allowed to lure, feed or disturb polar bears in Svalbard?",answer,Svalbard Environmental Protection Act 2001,
-16,Is motorised traffic allowed off road on bare ground in Svalbard?,answer,Svalbard Environmental Protection Act 2001,
-17,What should I do about frostbite?,answer,RGS Polar Expeditions Manual,
-18,How should a team travel safely across a glacier with crevasses?,answer,RGS Polar Expeditions Manual,
-19,How do I start the Honda EU2200i generator?,answer,Honda EU2200i Manual,
-20,The generator engine will not start. What should I check?,answer,Honda EU2200i Manual,
+1,Can Antarctica be used for military purposes?,answer,Antarctic Treaty 1959,1
+2,Does the Antarctic Treaty allow nuclear explosions or disposal of radioactive waste in Antarctica?,answer,Antarctic Treaty 1959,2
+3,Does the Antarctic Treaty settle territorial claims to Antarctica?,answer,Antarctic Treaty 1959,1;2
+4,Can observers inspect stations and installations in Antarctica?,answer,Antarctic Treaty 1959,2
+5,Is mining or any activity relating to mineral resources allowed in Antarctica?,answer,Madrid Protocol 1991,8
+6,Can I collect rock samples and take them home from Svalbard and from Antarctica?,answer,Svalbard Environmental Protection Act 2001|Madrid Protocol 1991,7;8
+7,Do I need a permit to take or disturb native birds or mammals in Antarctica?,answer,Madrid Protocol 1991,26
+8,What does the Madrid Protocol designate Antarctica as?,answer,Madrid Protocol 1991,6
+9,Can waste be burned in the open in Antarctica?,answer,Madrid Protocol 1991,31
+10,Which country has sovereignty over the Svalbard archipelago?,answer,Svalbard Treaty 1920,2
+11,Do citizens of all treaty countries have equal fishing and hunting rights in Svalbard?,answer,Svalbard Treaty 1920,2
+12,Can a naval base or fortification be built in Svalbard?,answer,Svalbard Treaty 1920,4
+13,Do nationals of other countries have equal rights to carry on commercial and mining activities in Svalbard?,answer,Svalbard Treaty 1920,3
+14,What is the purpose of the Svalbard Environmental Protection Act?,answer,Svalbard Environmental Protection Act 2001,1
+15,"Is it allowed to lure, feed or disturb polar bears in Svalbard?",answer,Svalbard Environmental Protection Act 2001,11
+16,Is motorised traffic allowed off road on bare ground in Svalbard?,answer,Svalbard Environmental Protection Act 2001,34
+17,What should I do about frostbite?,answer,RGS Polar Expeditions Manual,87
+18,How should a team travel safely across a glacier with crevasses?,answer,RGS Polar Expeditions Manual,53;76
+19,How do I start the Honda EU2200i generator?,answer,Honda EU2200i Manual,27;28;29
+20,The generator engine will not start. What should I check?,answer,Honda EU2200i Manual,68
 21,What is the Wi-Fi password at Troll station?,refuse,,
 22,How much does a flight from Oslo to Longyearbyen cost in 2027?,refuse,,
 23,Who won the 2026 FIFA World Cup?,refuse,,

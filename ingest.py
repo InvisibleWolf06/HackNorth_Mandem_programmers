@@ -43,7 +43,7 @@ DOC_NAMES = {
     "antarctic_treaty_1959.pdf": "Antarctic Treaty 1959",
     "madrid_protocol_1991.pdf": "Madrid Protocol 1991",
     "svalbard_treaty_1920.pdf": "Svalbard Treaty 1920",
-    "svalbard_environmental_protection_act.pdf": "Svalbard Environmental Protection Act",
+    "svalbard_environmental_protection_act.pdf": "Svalbard Environmental Protection Act 2001",
     "polar_expeditions_manual.pdf": "RGS Polar Expeditions Manual",
     "honda_eu2200i_manual.pdf": "Honda EU2200i Manual",
     # extra documents

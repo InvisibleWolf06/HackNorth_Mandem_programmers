@@ -24,9 +24,21 @@ import app_backend as fb
 MAX_CHARS = 600            # longer messages are cut for the search; the user is told
 _CACHE: dict = {}
 
-GREETING = re.compile(r"^\s*(hi+|hello+|hey+|hiya|yo|good (morning|afternoon|evening)|namaste|vanakkam)\b[\s!.?]*$", re.I)
-THANKS = re.compile(r"^\s*(thanks?|thank you|thx|ty|ok(ay)?|cool|great|nice|perfect|got it)\b[\s!.?]*$", re.I)
-HELP = re.compile(r"\b(what can you do|help|how (do|does) (this|it|fieldbook) work|who are you|what are you)\b", re.I)
+GREETING = re.compile(r"^\s*(hi+|hello+|hey+( there)?|hiya|yo|sup|howdy|greetings|good (morning|afternoon|evening|day)|"
+                      r"namaste|vanakkam|hola|bonjour|ciao|privet|привет|你好|नमस्ते)\b[\s!.?,]*(fieldbook|there|bot|buddy)?[\s!.?]*$", re.I)
+THANKS = re.compile(r"^\s*(thanks?( a lot| so much)?|thank you( so much)?|thx|ty|ok(ay)?|cool|great|nice|perfect|got it|"
+                    r"awesome|good job|well done|amazing|that helps|helpful)\b[\s!.?]*(fieldbook)?[\s!.?]*$", re.I)
+BYE = re.compile(r"^\s*(bye|goodbye|see you|see ya|good night|gn|later|cya)\b[\s!.?]*$", re.I)
+HOWRU = re.compile(r"^\s*(how are you|how r u|how('?s| is) it going|how do you do|what'?s up|wassup|you ok)\b[\s!.?]*$", re.I)
+OFFLINE_Q = re.compile(r"\b(do you|does it|does this|does fieldbook) (need|use|require) (the )?(internet|wifi|wi-fi|network|cloud|connection)\b|"
+                       r"\b(are|is) (you|it|this) (online|offline|private|local)\b|\bwhere (is|does) my data\b|"
+                       r"\bwhat model\b|\bwhich (model|llm|ai)\b|\bwho (made|built|created|developed) (you|this|fieldbook)\b", re.I)
+HELP = re.compile(r"\b(what (can|do|could|should) (you|i) (do|ask|use you for)|what are you (for|good at|able to do)|"
+                  r"what do you (do|know)|what(?: is|'s| s|s) (this|that|fieldbook|this app|this tool|this thing)|"
+                  r"^\s*(help|help me|i need help|menu|start|commands)\s*[?!.]*$|how (do|does|can) (this|it|fieldbook|you) (work|help)|how (do|can|should) i (use|start)|"
+                  r"who are you|what are you|what is your (job|purpose|name)|tell me about (yourself|you|fieldbook)|"
+                  r"your (features|capabilities|abilities)|capabilities|features|instructions|how to use|getting started|"
+                  r"introduce yourself|what can i ask)\b", re.I)
 LIBRARY = re.compile(r"\b(what|which) (documents|docs|pdfs|files|sources|books)\b|\bwhat('?s| is) in (the|your) library\b|"
                      r"\blist (the )?(documents|library|sources)\b", re.I)
 FOLLOW = re.compile(r"^\s*(and|also|what about|how about|and what about|what if|why|how so|in that case|"
@@ -78,9 +90,14 @@ def library_text() -> str:
 
 
 def help_text() -> str:
-    return ("I'm **Fieldbook**, an offline librarian for polar field teams. Ask me about Antarctic and Svalbard "
-            "rules, permits, field safety or the camp generator. I answer **only from the PDFs in the library**, "
-            "cite the page for every sentence, and say *Not in the library* rather than guess.\n\n"
+    return ("I'm **Fieldbook**, an offline assistant for polar field teams, running entirely on this laptop. "
+            "Here's what I do:\n\n"
+            "- **Answer field questions** about Antarctic and Svalbard rules, permits, field safety, wildlife and the "
+            "camp generator, from the 13 trusted documents in my library.\n"
+            "- **Cite every sentence** with the page it came from, and show you that page on the right.\n"
+            "- **Say so when I don't know**, rather than guess.\n"
+            "- **Keep Svalbard and Antarctic rules apart** when they differ.\n"
+            "- **Read your own files**: PDFs, code and text you upload.\n\n"
             "Try: *" + EXAMPLES[0] + "* You can also ask follow-ups like *and what about Antarctica?*, "
             "speak your question with the mic, or ask in Spanish, French, Italian, Russian or Chinese.\n\n"
             "**Your own files:** add a PDF or a code or text file (.c, .h, .py, .txt, .md…) with *Upload a file*. "
@@ -373,7 +390,18 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         return chat("Glad to help. Ask another question whenever you need one; I work with the Wi-Fi off.")
     if LIBRARY.search(msg):
         return chat(library_text())
-    if HELP.search(msg) and len(msg.split()) <= 8:
+    if BYE.match(msg):
+        return chat("Bye for now! Everything stays on this laptop, so I'll be here, with or without Wi-Fi.")
+    if HOWRU.match(msg):
+        return chat("I'm running well, thanks: the model is loaded and the library is indexed. What do you need to "
+                    "know? " + "For example: *" + EXAMPLES[2] + "*")
+    if OFFLINE_Q.search(msg) and len(msg.split()) <= 14:
+        import config as _c
+        return chat(f"I run **entirely on this laptop**: the language model (*{_c.LLM_MODEL}*), the search index and your "
+                    "files never leave it, and no internet is needed to answer. The only time I go online is the optional "
+                    "check for newer versions of the source PDFs, and only when a connection happens to be there. "
+                    "Fieldbook was built by the Mandem Programmers team for HackNorth 2026.")
+    if HELP.search(msg) and len(msg.split()) <= 12:
         return chat(help_text())
 
     notes = []
@@ -443,6 +471,11 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                 "text": (f"I couldn't find a clear answer for just *{topic}*. What would you like to know about it?"
                          if known(topic) else
                          f"I didn't recognise *{topic}*. Try asking a full question, or tap one of these:")}
+    polar = re.search(r"\b(antarctic\w*|arctic|svalbard|spitsbergen|longyearbyen|polar|glacier\w*|treaty|protocol|"
+                      r"expedition\w*|generator|honda|penguin\w*|bear\w*|ice|crevasse\w*|frostbite|hypotherm\w*|field)\b",
+                      searched, re.I) or doc
+    if r["refused"] and not polar:          # e.g. "what's the weather in Delhi": not a library question at all
+        r = dict(r, gated=True)
     if r["refused"] and r.get("gated"):    # nothing in the library is close: a polite, specific no, without sources
         return {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
                 "text": say("Sorry, I couldn't find that in the library, so I won't guess. I only answer from the "

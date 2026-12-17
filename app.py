@@ -20,10 +20,13 @@ st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", 
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
-    "Day":   {"bg": "#dde4ec", "panel": "#f3f6f9", "card": "#ffffff", "text": "#15202e", "muted": "#4d5b6e",
-              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e6ebf1, #c9d5e3 40%, #dbe3ee 65%, #c3cfde", "b1": "rgba(130,160,205,.55)", "b2": "rgba(120,170,185,.45)", "b3": "rgba(170,180,210,.50)", "b4": "rgba(110,140,190,.45)", "bo": ".7", "sig": "#d9531e", "ice": "#1d5fa8", "topo": "rgba(40,70,110,.08)", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+    "Day":   {"bg": "#f7f5fc", "panel": "#ffffff", "card": "#ffffff", "text": "#1b1530", "muted": "#5d5677",
+              "accent": "#9333ea", "border": "#e4def3", "g": "#fbfaff, #f3effc 40%, #f8f1fa 70%, #f6f4fc",
+              "b1": "rgba(167,139,250,.45)", "b2": "rgba(244,114,182,.40)", "b3": "rgba(251,207,232,.55)", "b4": "rgba(196,181,253,.45)",
+              "bo": "1", "sig": "#db2777", "ice": "#7c3aed", "topo": "rgba(0,0,0,0)", "nebula": "1", "light": "1",
+              "ok": "#047857", "warn": "#be123c", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
-              "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
+              "jurbg": "#fff3b0", "jurtx": "#3d2e00", "jurbd": "#c9a800"},
     "Night": {"bg": "#07060c", "panel": "#100d1a", "card": "#151121", "text": "#f6f3ff", "muted": "#aca5c6",
               "accent": "#c084fc", "border": "#2a2340", "g": "#050409, #0b0814 40%, #120c22 70%, #07060c",
               "b1": "rgba(124,58,237,.55)", "b2": "rgba(219,39,119,.45)", "b3": "rgba(244,114,182,.35)", "b4": "rgba(91,33,182,.45)",
@@ -31,13 +34,11 @@ THEMES = {  # high-contrast palettes
               "ok": "#6ee7b7", "warn": "#fb7185", "onacc": "#14051f",
               "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
               "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
-    "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
-              "accent": "#ff2a2a", "border": "#5a0d0d", "ok": "#ff6a6a", "warn": "#ff0000", "onacc": "#000000",
-              "refbg": "#140000", "reftx": "#ff5c5c", "refbd": "#7a1010", "safbg": "#3d0000", "saftx": "#ff8080",
-              "jurbg": "#260800", "jurtx": "#ff7a4d", "jurbd": "#a02a00"},
 }
 SS = st.session_state
 SS.setdefault("theme", "Night")
+if SS.theme not in THEMES:
+    SS.theme = "Night"
 SS.setdefault("result", None)
 SS.setdefault("qbox", "")
 
@@ -63,7 +64,7 @@ def cursor_url(color: str) -> str:
 def inject_css(t: dict, big: bool, dim: float) -> None:
     scale = 1.2 if big else 1.0
     page_filter = {"Day": "none", "Night": "invert(.92) hue-rotate(180deg) contrast(1.05)",
-                   "Red": "invert(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.85)"}[SS.theme]
+                   }.get(SS.theme, "none")
     st.markdown(f"""<style>{font_css()}
 :root {{ --bg:{t['bg']}; --panel:{t['panel']}; --card:{t['card']}; --text:{t['text']}; --muted:{t['muted']};
         --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; --onacc:{t['onacc']};
@@ -450,10 +451,15 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  " background:linear-gradient(162deg, transparent 38%, rgba(91,33,182,.0) 40%, rgba(124,58,237,.55) 46%,"
  " rgba(192,38,211,.8) 50%, rgba(244,114,182,.95) 53%, rgba(255,226,245,.85) 54.5%, rgba(244,114,182,.6) 56%,"
  " rgba(124,58,237,.25) 61%, transparent 68%) !important;"
- " animation:ribbon 14s ease-in-out infinite alternate !important; }"
- "@keyframes ribbon { 0% { transform:translate3d(-6%,6%,0) rotate(-4deg) scaleY(1); }"
- " 50% { transform:translate3d(4%,-3%,0) rotate(5deg) scaleY(1.25); }"
- " 100% { transform:translate3d(8%,4%,0) rotate(-2deg) scaleY(.9); } }"
+ " animation:ribbon 11s ease-in-out infinite alternate !important; }"
+ ".stApp:has([data-testid=stStatusWidget])::after { animation-duration:3.2s !important; }"
+ ".stApp:has([data-testid=stStatusWidget])::before, .stApp:has([data-testid=stExpanderIconSpinner])::before { animation:pulsebg 2.4s ease-in-out infinite !important; }"
+ "@keyframes pulsebg { 50% { filter:saturate(1.5) brightness(1.12); } }"
+ ".stApp:not(:has([data-testid=stStatusWidget])):has(.card.answer)::after { animation-duration:20s !important; }"
+ "@keyframes ribbon { 0% { transform:translate3d(-12%,10%,0) rotate(-8deg) scaleY(.9); }"
+ " 35% { transform:translate3d(2%,-6%,0) rotate(6deg) scaleY(1.35); }"
+ " 70% { transform:translate3d(10%,4%,0) rotate(-3deg) scaleY(1.1); }"
+ " 100% { transform:translate3d(14%,-8%,0) rotate(9deg) scaleY(.85); } }"
  "[data-testid=stMainBlockContainer] { background:linear-gradient(180deg, rgba(18,14,30,.55), rgba(10,8,18,.42)) !important;"
  " border:1px solid rgba(255,255,255,.10); border-radius:28px; margin:1.1rem 1.4rem 6rem !important; width:auto !important;"
  " box-shadow:0 40px 120px -40px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06); padding-top:1rem !important; }"
@@ -511,6 +517,22 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "section[data-testid=stSidebar] { background:rgba(12,10,20,.85) !important; }"
  "[data-testid=stBottomBlockContainer] { max-width:880px !important; margin:0 auto !important; }"
 ) if t.get('nebula') else ""}
+{(
+ "[data-testid=stMainBlockContainer] { background:linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.62)) !important;"
+ " border-color:rgba(124,58,237,.14) !important; box-shadow:0 40px 120px -50px rgba(124,58,237,.35), inset 0 1px 0 #fff !important; }"
+ ".stApp::after { filter:blur(44px) !important; opacity:.85 !important; }"
+ ".topbar, .gauge, [data-testid=stPills] button, [class*=st-key-chips] button, .icons span, .st-key-inspector, .card.answer {"
+ " background:rgba(255,255,255,.7) !important; border-color:rgba(124,58,237,.16) !important; }"
+ ".topbar .brand b, .greet h1 { color:#1b1530 !important; } .greet h3 { color:#5d5677 !important; }"
+ "[class*=st-key-chips] button p, [data-testid=stPills] button p, .st-key-rail .stButton button p, .icons span { color:#2b2347 !important; }"
+ ".st-key-rail .stButton button:hover, .st-key-rail .stButton button[kind=primary] { background:rgba(124,58,237,.08) !important; }"
+ "[data-testid=stChatInput] { background:rgba(255,255,255,.92) !important; border-color:rgba(124,58,237,.25) !important;"
+ " box-shadow:0 0 60px -18px rgba(219,39,119,.45) !important; }"
+ "[data-testid=stChatInput] textarea { color:#1b1530 !important; }"
+ "sup.cite { color:#be185d !important; border-color:rgba(190,24,93,.45) !important; }"
+ ".qlog small, .doc-h small, .insp-h { color:#7c3aed !important; } .doc-h .pg { color:#db2777 !important; }"
+ "section[data-testid=stSidebar] { background:rgba(255,255,255,.88) !important; }"
+) if t.get('light') else ""}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -564,6 +586,11 @@ with st.sidebar:
         big = st.toggle("Large text", value=False)
         dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
     safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
+    LANGS = {"Same as my question": None, "English (US · UK · Australia · India)": "English",
+             "Español (Argentina · Chile)": "Spanish", "Русский (Russia)": "Russian", "中文 普通话 (China)": "Chinese",
+             "Français (France)": "French", "Italiano (Italy)": "Italian", "हिन्दी (India)": "Hindi"}
+    answer_lang = LANGS[st.selectbox("Answer language", list(LANGS), key="answer_lang",
+                                     help="Ask in any of these languages. 'Same as my question' replies in the language you typed.")]
 
     with st.expander("Model"):
         model = st.selectbox("Model", fb.MODELS)
@@ -1106,7 +1133,7 @@ if question is not None:
                 box.write(text)
             try:
                 res = agent.respond(question, history, threshold=threshold, model=model, safety=safety,
-                                    on_step=on_step)
+                                    on_step=on_step, answer_lang=answer_lang)
                 box.update(label="Done", state="complete", expanded=False)
             except Exception as e:  # noqa: BLE001  never leave the user with a stack trace
                 box.update(label="Something went wrong", state="error")

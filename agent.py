@@ -29,7 +29,16 @@ LIBRARY = re.compile(r"\b(what|which) (documents|docs|pdfs|files|sources|books)\
 FOLLOW = re.compile(r"^\s*(and|also|what about|how about|and what about|what if|why|how so|in that case|"
                     r"same for|is that|does that|can i also|then)\b", re.I)
 PRONOUN = re.compile(r"\b(it|that|this|those|these|there|them|they)\b", re.I)
-SCRIPTS = {"Hindi": r"[ऀ-ॿ]", "Tamil": r"[஀-௿]", "Telugu": r"[ఀ-౿]", "Norwegian": r"[æøåÆØÅ]"}
+SCRIPTS = {"Hindi": r"[ऀ-ॿ]", "Tamil": r"[஀-௿]", "Telugu": r"[ఀ-౿]", "Russian": r"[Ѐ-ӿ]",
+           "Chinese": r"[一-鿿]", "Norwegian": r"[æøåÆØÅ]"}
+# Latin-script languages are told apart by their common words.
+LATIN = {
+    "Spanish": r"[¿¡ñ]|\b(el|los|las|está|están|puedo|cómo|qué|cuál|dónde|para|por|una|del|hay|se puede|permitida?|si|debo|hacer|puede|cuándo)\b",
+    "French": r"\b(le|la|les|est|des|une|un|pour|dans|je|peux|puis-je|peut-on|est-ce|où|avec|sont|du|au|aux|comment|quel|quelle|quoi|faire|que|ne|pas|qu'|l'|d')|[çœ]|\bà\b",
+    "Italian": r"\b(il|lo|gli|è|della|nel|nella|posso|come|cosa|che|sono|una|degli|dove|perché|consentit[ao]|devo|fare|si può|quando|un|per)\b",
+}
+ENGLISH = r"\b(the|is|are|can|what|how|do|does|of|in|to|for|and|should|allowed|must|my|when|where)\b"
+LANG_NAMES = {"Chinese": "Simplified Chinese"}       # what the model is asked to write
 
 
 def _translator() -> str | None:
@@ -77,7 +86,20 @@ def language_of(text: str) -> str | None:
     for lang, pat in SCRIPTS.items():
         if lang != "Norwegian" and re.search(pat, text):
             return lang
-    return None
+    en = len(re.findall(ENGLISH, text, re.I))
+    scores = {lang: len(re.findall(pat, text, re.I)) for lang, pat in LATIN.items()}
+    lang, best = max(scores.items(), key=lambda kv: kv[1])
+    return lang if best >= 2 and best > en else None
+
+
+def _script_ok(text: str, lang: str) -> bool:
+    """Small models sometimes drift into another script mid-answer (Russian turning into Chinese)."""
+    body = re.sub(r"\[[^\[\]]+\]", "", text)
+    if lang != "Chinese" and re.search(r"[一-鿿]", body):
+        return False
+    if lang == "Russian" and len(re.findall(r"[Ѐ-ӿ]", body)) < 0.5 * len(re.findall(r"[A-Za-zЀ-ӿ]", body)):
+        return False
+    return True
 
 
 def _llm(prompt: str, model: str | None, **opts) -> str:
@@ -114,12 +136,16 @@ def from_english(text: str, lang: str, model: str | None) -> str:
         tags.append(m.group(0))
         return f"[{len(tags)}]"
     plain = re.sub(r"\[[^\[\]]+?, p\.\d+\]", hold, text)
-    out = _llm(f"Translate this answer into natural, simple {lang} for a field team. Keep the markers [1], [2] and so on "
+    out = _llm(f"Translate this answer into natural, simple {LANG_NAMES.get(lang, lang)} for a field team. Keep the markers [1], [2] and so on "
                f"exactly where they are, and keep names of documents, treaties and numbers as they are. "
                f"Reply with the translation only.\n\n{plain}", TRANSLATOR or model,
                repeat_penalty=1.15, num_predict=min(1800, 12 * len(plain.split()) + 100))
-    if looping(out):
-        raise ValueError("translation went into a loop")
+    if looping(out) or not _script_ok(out, lang):
+        out = _llm(f"Translate into {LANG_NAMES.get(lang, lang)} only. Use only {LANG_NAMES.get(lang, lang)} words and script; "
+                   f"keep the markers [1], [2] exactly. Reply with the translation only.\n\n{plain}",
+                   TRANSLATOR or model, repeat_penalty=1.15, num_predict=min(1800, 12 * len(plain.split()) + 100))
+    if looping(out) or not _script_ok(out, lang):
+        raise ValueError("translation went into a loop or the wrong script")
     return re.sub(r"\[(\d+)\]", lambda m: tags[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(tags) else "", out)
 
 
@@ -213,8 +239,18 @@ def last_question(history: list) -> str | None:
     return None
 
 
+def say(text: str, lang: str | None, model: str | None) -> str:
+    """A fixed reply in the user's language (falls back to English)."""
+    if not lang or lang in EXPERIMENTAL:
+        return text
+    try:
+        return from_english(text, lang, model)
+    except Exception:  # noqa: BLE001
+        return text
+
+
 def respond(message: str, history: list | None = None, threshold: float | None = None,
-            model: str | None = None, safety: bool = True, on_step=None) -> dict:
+            model: str | None = None, safety: bool = True, on_step=None, answer_lang: str | None = None) -> dict:
     """One chat turn. history: earlier turns, each {"role": "user"|"assistant", "searched": str, ...}.
     on_step(text) is called as the agent moves on, so the UI can show live progress."""
     history = history or []
@@ -222,7 +258,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     msg = " ".join((message or "").split())
     if not msg:
         return chat("Type a question in the box below, or tap one of the examples.")
-    if not re.search(r"[A-Za-zऀ-ॿ஀-௿]{2,}", msg):
+    if not re.search(r"[A-Za-zÀ-ÿऀ-ॿ஀-௿ఀ-౿Ѐ-ӿ]{2,}|[一-鿿]{2,}", msg):
         return chat("I didn't catch a question there. Try something like: *" + EXAMPLES[1] + "*")
     if GREETING.match(msg):
         return chat("Hello! " + help_text())
@@ -236,6 +272,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     notes = []
     lang = language_of(msg)
     english = msg
+    reply_lang = answer_lang if answer_lang and answer_lang != "English" else (None if answer_lang == "English" else lang)
     if lang:
         step(f"Translating your {lang} question on the local model…")
         english = to_english(msg, lang, model)
@@ -265,7 +302,8 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     follow = bool(prev) and is_follow_up(english, history)
     if OFFENSIVE.search(english) or (not follow and not on_topic(topic or english, model)):
         step("Checking whether the library covers this…")
-        return {"kind": "chat", "searched": None, "offtopic": True, "text": POLITE_NO, "suggest": EXAMPLES[:3]}
+        return {"kind": "chat", "searched": None, "offtopic": True, "text": say(POLITE_NO, reply_lang, model),
+                "suggest": EXAMPLES[:3]}
     if follow:
         step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
@@ -292,12 +330,16 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                         "documents on this laptop. Try asking about Antarctic or Svalbard rules, permits, field safety "
                         "or the generator."}
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
-    if lang and not r["refused"] and lang not in EXPERIMENTAL:
+    if reply_lang in EXPERIMENTAL and not r["refused"] and lang != reply_lang:
+        notes.append(f"Answers in {reply_lang} need the optional multilingual model (not installed yet), "
+                     "so here it is in English.")
+    if reply_lang and not r["refused"] and reply_lang not in EXPERIMENTAL:
         try:
-            step(f"Translating the answer into {lang}…")
-            out["translated"] = from_english(r["answer"], lang, model)
+            step(f"Writing the answer in {reply_lang}…")
+            out["translated"] = from_english(r["answer"], reply_lang, model)
+            out["lang"] = reply_lang
         except Exception:  # noqa: BLE001  keep the English answer if translation fails
-            notes.append(f"I couldn't translate this answer into {lang} cleanly with the small offline model, "
+            notes.append(f"I couldn't write this answer in {reply_lang} cleanly with the small offline model, "
                          "so here it is in English.")
     return out
 

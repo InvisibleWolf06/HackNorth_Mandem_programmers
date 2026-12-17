@@ -219,7 +219,8 @@ def _clean_tags(text, passages):
     valid = {(h["doc"], h["page"]) for h in passages}
     text = re.sub(r"\(([^()\[\]]+?),\s*(?:p\.|page)\s*(\d+)\)", r"[\1, p.\2]", text)      # (Doc, p.5) -> [Doc, p.5]
     text = re.sub(r"\b(?:according to |as stated in |in )?passage \d+,?\s*", "", text, flags=re.I)
-    text = re.sub(r"\s*\[(?:p\.|page)\s*\d+\]", "", text)                               # bare [p.179] with no document
+    text = re.sub(r"\s*\[(?:p\.|page)\s*\d+\]", "", text)
+    text = re.sub(r"(?im)^\s*(?:source tags?|sources?)\s*:.*$", "", text).strip()          # "Source tag: Doc, p.15" lines                               # bare [p.179] with no document
     text = re.sub(r"(\[[^\[\]]+, p\.\d+\])(\s*\1)+", r"\1", text)                     # same tag twice in a row
     text = re.sub(r"\[([^\[\]]+?),?\s*(?:p\.|page)\s*(\d+)\]", r"[\1, p.\2]", text)
 
@@ -264,13 +265,15 @@ def answer(question, model=None, threshold=None, use_gate=True):
     if threshold < 0:            # eval.py --no-gate passes -1: no refusal gate at all
         use_gate = False
     hits = retrieve(question)
+    t_ret = time.time()
     best = evidence(hits)
     out = {"question": question, "hits": hits, "best": best, "safety": is_safety(question),
            "confidence": confidence(best, threshold), "refused": False, "tokens": 0, "model": model}
 
     # The gate runs BEFORE the model: weak evidence never reaches the LLM.
     if use_gate and (best < threshold or _rerank_gate(hits)):
-        out.update(answer=config.REFUSAL, refused=True, confidence="red", seconds=round(time.time() - t0, 2))
+        out.update(answer=config.REFUSAL, refused=True, confidence="red", seconds=round(time.time() - t0, 2),
+                   timing={"retrieve": round(t_ret - t0, 2)}, gated=True)
         return out
 
     passages = hits[:config.SEND_K]
@@ -288,6 +291,7 @@ def answer(question, model=None, threshold=None, use_gate=True):
         model = config.FALLBACK_MODEL
         resp = ollama.chat(model=model, messages=msgs, options=opts)
     out["model"] = model
+    t_gen = time.time()
     text = resp["message"]["content"].strip()
     said_refusal = config.REFUSAL.lower().rstrip(".") in text.lower()
     if said_refusal and (text.lower().startswith(config.REFUSAL.lower().rstrip(".")) or len(text) < 200):
@@ -299,7 +303,9 @@ def answer(question, model=None, threshold=None, use_gate=True):
             text = text.rstrip() + " " + tag(passages[0])
         if out["safety"]:
             text += "\n\n" + config.SAFETY_NOTE
-    out.update(answer=text, tokens=resp.get("eval_count", 0), seconds=round(time.time() - t0, 2))
+    out.update(answer=text, tokens=resp.get("eval_count", 0), seconds=round(time.time() - t0, 2),
+               timing={"retrieve": round(t_ret - t0, 2), "generate": round(t_gen - t_ret, 2),
+                       "verify": round(time.time() - t_gen, 2)})
     return out
 
 

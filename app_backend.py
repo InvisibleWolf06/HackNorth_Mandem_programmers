@@ -190,7 +190,8 @@ def _normalise(r) -> dict:
     refused = bool(r.get("refused", answer_text.strip().lower().startswith("not in the library")))
     return {"answer": answer_text, "refused": refused, "hits": hits,
             "best": r.get("best", hits[0]["score"] if hits else 0.0),
-            "confidence": r.get("confidence")}
+            "confidence": r.get("confidence"), "model": r.get("model"), "tokens": r.get("tokens", 0),
+            "timing": r.get("timing") or {}, "gated": bool(r.get("gated"))}
 
 
 # ---------------------------------------------------------------- public API
@@ -423,3 +424,28 @@ def reindex() -> tuple[bool, str]:
     if not done:
         return True, "The index already has every PDF in the library."
     return True, "\n".join(f"{label}: {n} passages" for label, n in done)
+
+
+def system_status() -> dict:
+    """What the local stack is doing right now: chat model, where it runs, embedder, index size."""
+    out = {"model": MODELS[0] if MODELS else "?", "processor": "idle", "embed": getattr(config, "EMBED_MODEL", "?"),
+           "passages": 0, "ollama": False}
+    try:
+        from llm_backend import ollama as _ol
+        ps = _ol.ps()
+        out["ollama"] = True
+        for m in (ps.get("models") if isinstance(ps, dict) else getattr(ps, "models", [])) or []:
+            g = (lambda k: m.get(k) if isinstance(m, dict) else getattr(m, k, None))
+            name = g("name") or g("model") or ""
+            if "embed" in name:
+                continue
+            size, vram = g("size") or 0, g("size_vram") or 0
+            out["processor"] = "GPU" if size and vram >= size * 0.9 else ("GPU + CPU" if vram else "CPU")
+    except Exception:  # noqa: BLE001  Ollama not running
+        pass
+    try:
+        import answer as engine
+        out["passages"] = len(engine.store()["texts"])
+    except Exception:  # noqa: BLE001
+        pass
+    return out

@@ -20,12 +20,12 @@ st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", 
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
-    "Day":   {"bg": "#ffffff", "panel": "#f3f5f8", "card": "#ffffff", "text": "#0b0f14", "muted": "#3d4a5a",
-              "accent": "#0057d9", "border": "#c9d2de", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+    "Day":   {"bg": "#f7f8fa", "panel": "#ffffff", "card": "#ffffff", "text": "#0f172a", "muted": "#526077",
+              "accent": "#2563eb", "border": "#e2e6ec", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
               "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
-    "Night": {"bg": "#0b0f14", "panel": "#121821", "card": "#161e29", "text": "#f2f5f9", "muted": "#b7c3d1",
-              "accent": "#5fb4ff", "border": "#2c3a4c", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
+    "Night": {"bg": "#0c0e12", "panel": "#12151b", "card": "#161a21", "text": "#e9edf2", "muted": "#98a2b3",
+              "accent": "#7cb4ff", "border": "#252b35", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
               "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
               "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
     "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
@@ -58,7 +58,7 @@ def cursor_url(color: str) -> str:
 
 
 def inject_css(t: dict, big: bool, dim: float) -> None:
-    scale = 1.38 if big else 1.15
+    scale = 1.2 if big else 1.0
     page_filter = {"Day": "none", "Night": "invert(.92) hue-rotate(180deg) contrast(1.05)",
                    "Red": "invert(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.85)"}[SS.theme]
     st.markdown(f"""<style>{font_css()}
@@ -83,11 +83,11 @@ header[data-testid=stHeader] * {{ pointer-events:auto; }}
          cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
 .stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:url({cursor_url(t['accent'])}) 3 2, pointer; }}
 .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color:var(--text); }}
-.stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:500; }}
-.stApp label, .stApp label p, .stButton button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
+.stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:400; }}
+.stApp label, .stApp label p, .stButton button p, .stFormSubmitButton > button p {{ font-weight:500 !important; font-size:{.92*scale}rem !important; }}
 .stApp p, .stApp li, .stMarkdown p {{ font-size:{scale}rem; line-height:1.55; }}
 section[data-testid=stSidebar] p, section[data-testid=stSidebar] span {{ font-size:{1.02*scale}rem; }}
-.card .body, .card .body * {{ font-weight:600 !important; }}
+.card .body, .card .body * {{ font-weight:400 !important; }}
 .card h4 {{ font-size:{1.25*scale}rem !important; font-weight:700 !important; }}
 .stApp [data-testid=stCaptionContainer], .stApp small {{ color:var(--muted) !important; }}
 section[data-testid=stSidebar] {{ background:var(--panel); border-right:1px solid var(--border); }}
@@ -217,6 +217,74 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 [data-testid=stChatInput] {{ border:2px solid var(--accent) !important; border-radius:var(--r) !important; background:var(--card) !important; }}
 [data-testid=stChatInput] textarea {{ font-size:{1.1*scale}rem !important; color:var(--text) !important; }}
 [data-testid=stChatMessage] {{ background:transparent !important; }}
+/* ---------- professional agent layout ---------- */
+.block-container, [data-testid=stMainBlockContainer] {{ max-width:1600px; padding-left:2rem !important; padding-right:2rem !important; }}
+.topbar {{ display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap;
+        padding:.7rem 1rem; margin:0 0 1.1rem; border:1px solid var(--border); border-radius:14px; background:var(--panel); }}
+.topbar .brand {{ display:flex; gap:.7rem; align-items:center; color:var(--accent); }}
+.topbar .brand b {{ display:block; color:var(--text); font-size:1.15rem; font-weight:700 !important; letter-spacing:-.01em; }}
+.topbar .brand small {{ display:block; color:var(--muted); font-size:.8rem; }}
+.chips {{ display:flex; gap:.45rem; flex-wrap:wrap; }}
+.chip {{ display:inline-flex; align-items:center; gap:.4rem; padding:.28rem .7rem; border-radius:999px; font-size:.8rem;
+        border:1px solid var(--border); background:var(--card); color:var(--muted) !important; white-space:nowrap; }}
+.chip.ok {{ color:var(--ok) !important; border-color:color-mix(in srgb, var(--ok) 45%, transparent); }}
+.chip.bad, .chip.off {{ color:var(--warn) !important; border-color:color-mix(in srgb, var(--warn) 45%, transparent); }}
+.chip.on {{ color:var(--text) !important; }}
+.led {{ width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent);
+        animation:pulse 2s ease-in-out infinite; }}
+.chip.off .led {{ background:var(--warn); animation:none; }}
+@keyframes pulse {{ 50% {{ box-shadow:0 0 0 6px color-mix(in srgb, var(--ok) 0%, transparent); }} }}
+.hero {{ padding:1.6rem 1.7rem; border:1px solid var(--border); border-radius:16px; margin-bottom:.8rem;
+        background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 60%), var(--panel); }}
+.hero h2 {{ margin:0 0 .4rem; font-size:1.65rem !important; font-weight:700 !important; letter-spacing:-.02em; }}
+.hero p {{ color:var(--muted) !important; margin:0 0 1rem; max-width:46rem; }}
+.caps {{ display:flex; flex-wrap:wrap; gap:.45rem; }}
+.caps span {{ display:inline-flex; gap:.35rem; align-items:center; font-size:.8rem; padding:.25rem .65rem; border-radius:8px;
+        background:var(--card); border:1px solid var(--border); color:var(--text); }}
+[data-testid=stChatMessage] {{ padding:.9rem 1rem !important; border-radius:14px !important; margin-bottom:.4rem; }}
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) {{ background:var(--panel) !important; border:1px solid var(--border); }}
+[data-testid=stChatMessageAvatarAssistant] {{ background:var(--accent) !important; color:var(--onacc) !important; }}
+[data-testid=stChatMessageAvatarUser] {{ background:var(--border) !important; color:var(--text) !important; }}
+.runbar {{ display:flex; flex-wrap:wrap; gap:.2rem; margin:.1rem 0 .3rem; }}
+.pill {{ font-size:.76rem !important; padding:.1rem .6rem !important; border-width:1px !important; color:var(--muted); }}
+.card {{ border-width:1px !important; padding:1rem 1.15rem !important; }}
+.card.answer {{ border-left:3px solid var(--accent) !important; }}
+.card .body {{ font-size:1.02rem !important; line-height:1.7 !important; }}
+.card h4 {{ font-size:1.02rem !important; }}
+.srch {{ display:flex; gap:.4rem; align-items:center; color:var(--muted); font-size:.82rem; margin:.2rem 0 .35rem; }}
+.st-key-inspector {{ background:var(--panel) !important; border-radius:16px !important; }}
+.insp-h {{ display:flex; gap:.45rem; align-items:center; font-weight:700 !important; font-size:.78rem; text-transform:uppercase;
+        letter-spacing:.08em; color:var(--muted) !important; margin:.2rem 0 .5rem; }}
+.insp-h * {{ color:var(--muted) !important; }}
+.insp-q {{ font-size:.95rem; margin:-.1rem 0 .7rem; color:var(--text); }}
+.insp-doc {{ font-size:.9rem; margin-bottom:.4rem; }}
+.quote {{ font-size:.85rem; color:var(--muted) !important; border-left:2px solid var(--border); padding:.2rem 0 .2rem .7rem; margin:.3rem 0 .6rem; }}
+.trace {{ position:relative; margin:0 0 1.1rem; }}
+.tstep {{ display:flex; gap:.7rem; position:relative; padding-bottom:.75rem; animation:fadein .3s ease both; }}
+.tstep:not(:last-child)::before {{ content:""; position:absolute; left:13px; top:28px; bottom:0; width:1px; background:var(--border); }}
+.tdot {{ flex:0 0 27px; height:27px; border-radius:50%; display:grid; place-items:center; border:1px solid var(--border); background:var(--card); }}
+.tstep.ok .tdot {{ color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); }}
+.tstep.bad .tdot {{ color:var(--warn); border-color:color-mix(in srgb, var(--warn) 45%, transparent); }}
+.tstep.acc .tdot {{ color:var(--accent); border-color:color-mix(in srgb, var(--accent) 45%, transparent); }}
+.tbody {{ min-width:0; flex:1; }}
+.thead {{ display:flex; justify-content:space-between; gap:.5rem; font-size:.9rem; }}
+.thead b {{ font-weight:600 !important; }}
+.ms {{ font-family:ui-monospace, Consolas, monospace !important; font-size:.75rem; color:var(--muted) !important; }}
+.tbody p {{ margin:.1rem 0 0 !important; font-size:.82rem !important; line-height:1.45 !important; color:var(--muted) !important; }}
+[data-testid=stChatInput] {{ border:1px solid var(--border) !important; border-radius:16px !important; box-shadow:0 10px 30px -18px rgba(0,0,0,.6); }}
+[data-testid=stChatInput]:focus-within {{ border-color:var(--accent) !important; }}
+[data-testid=stChatInput] textarea {{ font-size:1rem !important; }}
+[data-testid=stChatInput] > div {{ background:var(--card) !important; }}
+.stButton button {{ border-width:1px !important; }}
+.stButton button:hover {{ transform:none !important; }}
+[data-testid=stExpander] details {{ border-width:1px !important; }}
+[data-testid=stStatusWidget], [data-testid=stExpander]:has([data-testid=stStatusContainer]) details {{ border-color:var(--accent) !important; }}
+[data-testid=stHorizontalBlock]:has(> [data-testid=stColumn] .st-key-inspector) {{ align-items:flex-start !important; }}
+[data-testid=stColumn]:has(.st-key-inspector) {{ position:sticky; top:1rem; align-self:flex-start; z-index:5; }}
+.st-key-inspector {{ max-height:calc(100vh - 7.5rem) !important; }}
+.juris {{ background:var(--card) !important; border:1px solid var(--border) !important; border-left:3px solid var(--jurbd) !important; }}
+.juris h4, .juris p, .juris b, .juris * {{ color:var(--text) !important; }}
+.juris h4 .lu {{ color:var(--jurbd) !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -246,11 +314,9 @@ def online() -> bool:
 
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
-    st.markdown(f"<div style='font-size:1.6rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 28)} Fieldbook</div>"
+    st.markdown(f"<div style='font-size:1.25rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 24)} Fieldbook</div>"
 , unsafe_allow_html=True)
-    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span>"
-                + ("<span class='pill bad' title='FIELDBOOK_FAKE=1: word-matching stand-in, scores are not real'>"
-                   "Test mode</span>" if fb.fake_mode() else ""), unsafe_allow_html=True)
+    st.caption("Workspace settings")
 
     st.radio("Theme", list(THEMES), key="theme", horizontal=True)
     with st.expander("Display"):
@@ -372,6 +438,85 @@ def show_examples(prefix: str) -> None:
         cols[i % 2].button(ex, key=f"{prefix}{i}", width="stretch", on_click=ask_now, args=(ex,))
 
 
+@st.cache_data(ttl=8, show_spinner=False)
+def status_now() -> dict:
+    return fb.system_status()
+
+
+def strip_md(s: str) -> str:
+    return html.escape(s.replace("*", ""))
+
+
+def agent_steps(res: dict) -> list[tuple]:
+    """The agent's run as steps: (icon, title, detail, seconds, state)."""
+    r = res["r"]
+    tm = r.get("timing") or {}
+    st_ = status_now()
+    ndocs = len(fb.loaded_docs())
+    notes = [n for n in res.get("notes", [])]
+    steps = [("message-square", "Understood the question",
+              "; ".join(strip_md(n) for n in notes) or "Clear question, so I searched it as written.", None, "ok")]
+    if r.get("cached"):
+        steps.append(("clock", "Reused an earlier answer", "Asked before in this session, so it came straight from the cache.",
+                      None, "ok"))
+        return steps
+    top = r["hits"][0] if r["hits"] else None
+    where = f" Top match: {html.escape(top['doc'])}, p.{top['page']} ({top['score']:.2f})." if top else ""
+    steps.append(("search", "Retrieved evidence",
+                  f"Searched {st_['passages'] or 'all'} passages in {ndocs} documents with {html.escape(st_['embed'])}.{where}",
+                  tm.get("retrieve"), "ok"))
+    best = float(r["best"] or 0)
+    if r.get("gated"):
+        steps.append(("shield-alert", "Evidence gate: refuse",
+                      f"Best match {best:.2f} is below the {threshold:.2f} gate, so the model was never asked. No guessing.",
+                      None, "bad"))
+        return steps
+    steps.append(("shield-check", "Evidence gate: pass",
+                  f"Best match {best:.2f} clears the {threshold:.2f} gate, so there is enough evidence to answer.", None, "ok"))
+    proc = st_["processor"] if st_["processor"] != "idle" else "this laptop"
+    steps.append(("cpu", "Wrote the answer locally",
+                  f"{html.escape(r.get('model') or st_['model'])} on {proc} · {r.get('tokens') or 0} tokens · "
+                  f"sees only the top passages", tm.get("generate"), "ok"))
+    if r["refused"]:
+        steps.append(("circle-x", "Declined to answer",
+                      "The pages are on topic but none states the answer, so it said Not in the library.", None, "bad"))
+        return steps
+    n = len(r.get("citations") or [])
+    steps.append(("list-checks", "Checked the citations",
+                  f"{n} citation{'' if n == 1 else 's'}, each tied to a page it actually retrieved.", tm.get("verify"), "ok"))
+    if r.get("conflict"):
+        steps.append(("scale", "Jurisdiction check", "Svalbard and Antarctica both matched, so their rules are kept apart.",
+                      None, "acc"))
+    if safety and any(w in res["searched"].lower() for w in fb.SAFETY_WORDS):
+        steps.append(("triangle-alert", "Safety check", "Safety question, so warnings go first.", None, "acc"))
+    return steps
+
+
+def trace_html(steps: list[tuple]) -> str:
+    rows = []
+    for ic, title, detail, secs, state in steps:
+        took = f"<span class='ms'>{secs:.2f} s</span>" if secs else ""
+        rows.append(f"<div class='tstep {state}'><span class='tdot'>{icon(ic, 15)}</span>"
+                    f"<div class='tbody'><div class='thead'><b>{title}</b>{took}</div><p>{detail}</p></div></div>")
+    return "<div class='trace'>" + "".join(rows) + "</div>"
+
+
+def inspect(t: int, i: int) -> None:
+    SS.insp = (t, i)
+    SS.insp_off = 0
+
+
+def run_chips(res: dict) -> str:
+    r = res["r"]
+    conf = {"green": ("ok", "High confidence"), "amber": ("acc", "Check the source"),
+            "red": ("bad", "Not supported")}.get(r["confidence"], ("acc", "Check the source"))
+    took = "cached" if r.get("cached") else f"{r['seconds']:.1f} s"
+    n = len(agent_steps(res))
+    return (f"<div class='runbar'><span class='pill'>{icon('list-checks', 13)} {n} agent steps · {took}</span>"
+            f"<span class='pill {conf[0]}'>{icon('shield-alert', 13)} {conf[1]} · {float(r['best'] or 0):.2f}</span>"
+            f"<span class='pill'>{icon('cpu', 13)} {html.escape(r.get('model') or '')}</span></div>")
+
+
 def show_answer(res: dict, t: int) -> None:
     if res["kind"] == "chat":
         st.markdown(res["text"])
@@ -383,26 +528,21 @@ def show_answer(res: dict, t: int) -> None:
     r = res["r"]
     for n in res.get("notes", []):
         st.caption(n)
-    conf = {"green": ("ok", "High confidence"), "amber": ("acc", "Check the source"),
-            "red": ("bad", "Not supported")}.get(r["confidence"], ("acc", "Check the source"))
-    took = "instant (asked before)" if r.get("cached") else f"{r['seconds']:.1f} s"
-    st.markdown(f"<span class='pill'>{icon('clock', 14)} {took}</span>"
-                f"<span class='pill {conf[0]}'>{icon('shield-alert', 14)} {conf[1]} · best match {float(r['best'] or 0):.2f}</span>",
-                unsafe_allow_html=True)
+    st.markdown(run_chips(res), unsafe_allow_html=True)
 
     if r["refused"]:
         best_ = float(r['best'] or 0)
         if best_ >= threshold:      # evidence was strong enough, but the pages don't state an answer
             near = list(dict.fromkeys(f"{h['doc']}, p.{h['page']}" for h in r["hits"][:3]))
-            why = (f"I found pages on this topic (best match {best_:.2f}), but none of them actually states an answer, "
-                   f"so I won't guess. Have a look at the closest pages yourself, or ask it a different way.")
+            why = (f"Some pages looked related (best match {best_:.2f}), but none of them actually answers this, "
+                   f"so I won't guess. Open the closest pages on the right, or ask it a different way.")
             label = "Closest pages"
         else:
             near = sorted({h["doc"] for h in r["hits"][:3]})
             why = (f"I searched all {len(fb.loaded_docs())} documents and none of them covers this, so I won't guess. "
                    f"The closest passage scored {best_:.2f}, below the {threshold:.2f} I need to answer.")
             label = "Closest documents"
-        st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
+        st.markdown(f"<div class='card refusal'><h4>{icon('ban', 20)} Not in the library</h4>"
                     f"<p>{why}</p><p>{label}: {html.escape('; '.join(near)) or 'none'}.</p></div>",
                     unsafe_allow_html=True)
         st.caption("Questions I can answer:")
@@ -418,28 +558,35 @@ def show_answer(res: dict, t: int) -> None:
                 if 15 < len(w) < 260 and w not in warns:
                     warns.append(w)
         items = "".join(f"<li>{html.escape(w)}</li>" for w in warns[:4])
-        st.markdown(f"<div class='card safety'><h4>{icon('triangle-alert', 22)} Safety first</h4>"
+        st.markdown(f"<div class='card safety'><h4>{icon('triangle-alert', 20)} Safety first</h4>"
                     f"<ul>{items}</ul><p><b>{html.escape(fb.SAFETY_LINE)}</b></p></div>", unsafe_allow_html=True)
 
     if r["conflict"]:
         sv, an = r["conflict"][0], r["conflict"][1]
-        st.markdown(f"<div class='card juris'><h4>{icon('scale', 22)} Two jurisdictions, two rulebooks</h4>"
+        st.markdown(f"<div class='card juris'><h4>{icon('scale', 20)} Two jurisdictions, two rulebooks</h4>"
                     f"<p>Svalbard follows Norwegian law; Antarctica follows the Antarctic Treaty System. "
                     f"I show both rules separately instead of merging them.</p></div>", unsafe_allow_html=True)
         j1, j2 = st.columns(2)
         for col, title, h in ((j1, "Norway / Svalbard", sv), (j2, "Antarctica", an)):
-            col.markdown(f"<div class='card juris'><h4>{icon('map-pin', 18)} {title}</h4>"
+            col.markdown(f"<div class='card juris'><h4>{icon('map-pin', 16)} {title}</h4>"
                          f"<p><b>{html.escape(h['doc'])}, p.{h['page']}</b></p>"
-                         f"<p>{html.escape(h['text'][:380])}…</p></div>", unsafe_allow_html=True)
+                         f"<p>{html.escape(h['text'][:300])}…</p></div>", unsafe_allow_html=True)
 
-    st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4><div class='body'>{body}</div></div>",
-                unsafe_allow_html=True)
+    st.markdown(f"<div class='card answer'><div class='body'>{body}</div></div>", unsafe_allow_html=True)
     if res.get("translated"):
-        st.markdown(f"<div class='card'><h4>{icon('sparkles', 20)} In {res['lang']} (rough translation, the English answer above is the one to trust)</h4>"
+        st.markdown(f"<div class='card'><h4>{icon('sparkles', 18)} In {res['lang']}</h4>"
                     f"<div class='body'>{html.escape(res['translated'])}</div></div>", unsafe_allow_html=True)
 
-    b1, b2 = st.columns([1, 3])
-    if b1.button("Read aloud", key=f"say{t}", width="stretch"):
+    st.markdown(f"<div class='srch'>{icon('book-open', 14)} Sources · open one to see the highlighted page</div>",
+                unsafe_allow_html=True)
+    cols = st.columns(min(3, len(srcs)) or 1)
+    for i, s_ in enumerate(srcs, 1):
+        sel = SS.get("insp") == (t, i)
+        cols[(i - 1) % len(cols)].button(f"{i} · {s_['doc']}, p.{s_['page']}", key=f"src{t}_{i}", width="stretch",
+                                          type="primary" if sel else "secondary", on_click=inspect, args=(t, i))
+
+    a1, a2 = st.columns([1, 3])
+    if a1.button("Read aloud", key=f"say{t}", width="stretch"):
         try:
             import voice
             spoken = fb.CITE_RE.sub("", r["answer"]).replace(fb.SAFETY_LINE, "").strip()
@@ -447,74 +594,72 @@ def show_answer(res: dict, t: int) -> None:
         except Exception as e:  # noqa: BLE001
             st.warning(f"Voice output failed: {e}")
     if SS.get(f"wav{t}"):
-        b2.audio(SS[f"wav{t}"], format="audio/wav", autoplay=True)
-
-    st.markdown(f"**{icon('book-open', 16)} Sources**: tap one to see the page with the passage highlighted.",
-                unsafe_allow_html=True)
-    for i, s_ in enumerate(srcs, 1):
-        k = (t, i)
-        opened = k in SS.open_src
-        c1, c2 = st.columns([5, 1])
-        c1.markdown(f"<div class='card' style='padding:.6rem .9rem;margin:.15rem 0;'>"
-                    f"<sup class='cite'>{i}</sup> <b>{html.escape(s_['doc'])}</b> · page {s_['page']} "
-                    f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(s_['doc'])}</span><br>"
-                    f"<span style='color:var(--muted)'>{html.escape((s_.get('text') or '')[:220])}…</span></div>",
-                    unsafe_allow_html=True)
-        if c2.button("Hide page" if opened else "Show page", key=f"src{t}_{i}", width="stretch"):
-            if opened:
-                SS.open_src.pop(k)
-            else:
-                SS.open_src[k] = 0
-            st.rerun()
-        if opened and isinstance(s_["page"], int):
-            off = SS.open_src[k]
-            page = max(1, s_["page"] + off)
-            n1, n2, n3 = st.columns(3)
-            if n1.button("‹ Previous page", key=f"pv{t}_{i}", width="stretch", disabled=page <= 1):
-                SS.open_src[k] = off - 1
-                st.rerun()
-            if n2.button("Cited page", key=f"cp{t}_{i}", width="stretch", disabled=off == 0):
-                SS.open_src[k] = 0
-                st.rerun()
-            if n3.button("Next page ›", key=f"nx{t}_{i}", width="stretch"):
-                SS.open_src[k] = off + 1
-                st.rerun()
-            png = page_png(s_.get("file") or "", page, s_.get("text", "") if off == 0 else "")
-            if png:
-                st.image(png, width="stretch", caption=f"{s_['doc']}, page {page}"
-                         + (" · cited passage highlighted" if off == 0 else ""))
-            else:
-                st.info("This page is not available (the PDF is not in library/).")
+        a2.audio(SS[f"wav{t}"], format="audio/wav", autoplay=True)
 
 
-# ---------------------------------------------------------------- header
-h1, h2 = st.columns([5, 1])
-h1.markdown("# Ask the polar library")
-if SS.chat and h2.button("New chat", width="stretch"):
-    SS.chat, SS.open_src = [], {}
-    st.rerun()
-st.caption("I answer only from the PDFs in the library, cite the page for every sentence, "
-           "and say *Not in the library* instead of guessing. Follow-up questions work too.")
+def show_inspector() -> None:
+    """Right panel: the agent's steps for the selected answer, then the cited page itself."""
+    answers = [t for t, x in enumerate(SS.chat) if x["role"] == "assistant" and x["res"]["kind"] == "answer"]
+    if not answers:
+        st.markdown(f"<div class='insp-h'>{icon('list-checks', 16)} How the agent works</div>", unsafe_allow_html=True)
+        st.markdown(trace_html([
+            ("message-square", "Understand", "Fixes typos, reads Hindi and Tamil, and rewrites follow-ups into full questions.", None, "ok"),
+            ("search", "Retrieve", f"Finds the closest passages in {len(fb.loaded_docs())} documents with a local embedding model.", None, "ok"),
+            ("shield-check", "Evidence gate", f"If the best match is below {threshold:.2f}, it refuses instead of guessing.", None, "ok"),
+            ("cpu", "Generate", "A local model writes the answer from those passages only.", None, "ok"),
+            ("list-checks", "Verify", "Every sentence gets a [document, page] citation that you can open.", None, "ok"),
+        ]), unsafe_allow_html=True)
+        st.caption("Ask a question and each step shows up here with its timing and its evidence.")
+        return
+    t = SS.get("insp", (answers[-1], 1))[0]
+    if t not in answers:
+        t = answers[-1]
+    res = SS.chat[t]["res"]
+    r = res["r"]
+    q = SS.chat[t - 1]["text"] if t > 0 else ""
+    st.markdown(f"<div class='insp-h'>{icon('list-checks', 16)} Agent run</div>"
+                f"<div class='insp-q'>{html.escape(q[:140])}</div>", unsafe_allow_html=True)
+    st.markdown(trace_html(agent_steps(res)), unsafe_allow_html=True)
 
-# ---------------------------------------------------------------- conversation
-if not SS.chat:
-    with st.chat_message("assistant", avatar="🧭"):
-        st.markdown(f"Hi, I'm **Fieldbook**. I have **{len(fb.loaded_docs())} documents** on this laptop: "
-                    "Antarctic and Svalbard treaties and laws, field-safety manuals and the generator manual. "
-                    "Type a question below, speak it, or tap one of these:")
-        show_examples("ex")
-
-for t, turn in enumerate(SS.chat):
-    if turn["role"] == "user":
-        with st.chat_message("user", avatar="🧑"):
-            st.markdown(html.escape(turn["text"]))
+    _, srcs = numbered(r) if not r["refused"] else ("", list(r["hits"][:3]))
+    if not srcs:
+        return
+    i = SS.get("insp", (t, 1))[1] if SS.get("insp", (None,))[0] == t else 1
+    i = min(max(i, 1), len(srcs))
+    s_ = srcs[i - 1]
+    st.markdown(f"<div class='insp-h'>{icon('file-text', 16)} Evidence {i} of {len(srcs)}</div>"
+                f"<div class='insp-doc'><b>{html.escape(s_['doc'])}</b> · page {s_['page']} "
+                f"<span class='pill acc'>{icon('map-pin', 12)} {fb.doc_tag(s_['doc'])}</span>"
+                f"<span class='pill'>match {float(s_.get('score') or 0):.2f}</span></div>"
+                f"<div class='quote'>{html.escape((s_.get('text') or '')[:420])}…</div>", unsafe_allow_html=True)
+    if len(srcs) > 1:
+        sc = st.columns(len(srcs))
+        for j in range(1, len(srcs) + 1):
+            sc[j - 1].button(str(j), key=f"is{t}_{j}", width="stretch", type="primary" if j == i else "secondary",
+                             on_click=inspect, args=(t, j))
+    if not isinstance(s_["page"], int):
+        return
+    off = SS.get("insp_off", 0)
+    page = max(1, s_["page"] + off)
+    n1, n2, n3 = st.columns(3)
+    if n1.button("‹ Prev", key="ipv", width="stretch", disabled=page <= 1):
+        SS.insp_off = off - 1
+        st.rerun()
+    if n2.button("Cited page", key="icp", width="stretch", disabled=off == 0):
+        SS.insp_off = 0
+        st.rerun()
+    if n3.button("Next ›", key="inx", width="stretch"):
+        SS.insp_off = off + 1
+        st.rerun()
+    png = page_png(s_.get("file") or "", page, s_.get("text", "") if off == 0 else "")
+    if png:
+        st.image(png, width="stretch", caption=f"{s_['doc']}, page {page}"
+                 + (" · cited passage highlighted" if off == 0 else ""))
     else:
-        with st.chat_message("assistant", avatar="🧭"):
-            show_answer(turn["res"], t)
-
-# ---------------------------------------------------------------- input: typed, spoken or tapped
+        st.info("This page is not available (the PDF is not in library/).")
 
 
+# ---------------------------------------------------------------- voice input
 def heard() -> None:
     clip = SS.get(f"mic{SS.get('mic_n', 0)}")
     if clip is None:
@@ -532,21 +677,83 @@ def heard() -> None:
         SS.setdefault("notices", []).append("I couldn't hear a question in that recording. Try again a bit closer.")
 
 
-with st.expander("Speak instead of typing (offline)"):
-    st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}", on_change=heard)
 
-typed = st.chat_input("Ask about polar rules, permits, safety or the generator…", max_chars=2000)
+# ---------------------------------------------------------------- top bar
+S_ = status_now()
+proc = {"idle": "ready", "GPU": "GPU", "CPU": "CPU", "GPU + CPU": "GPU + CPU"}.get(S_["processor"], S_["processor"])
+live = "on" if S_["ollama"] else "off"
+net = (f"<span class='chip'>{icon('wifi-off', 13)} Works offline</span>" if online()
+       else f"<span class='chip ok'>{icon('wifi-off', 13)} Offline now</span>")
+st.markdown(
+    f"<div class='topbar'><div class='brand'>{icon('compass', 22)}<div><b>Fieldbook Agent</b>"
+    f"<small>Private research agent for polar field teams</small></div></div>"
+    f"<div class='chips'><span class='chip {live}'><i class='led'></i>{html.escape(S_['model'])} · {proc}</span>"
+    f"<span class='chip'>{icon('database', 13)} {len(fb.loaded_docs())} docs · {S_['passages']} passages</span>"
+    f"<span class='chip'>{icon('lock', 13)} Data stays on this laptop</span>{net}"
+    + ("<span class='chip bad'>Test mode</span>" if fb.fake_mode() else "") + "</div></div>",
+    unsafe_allow_html=True)
+if not S_["ollama"] and not fb.fake_mode():
+    st.error("The local model isn't running. Start the **Ollama** app, then ask again.")
+
+# ---------------------------------------------------------------- conversation + inspector
+left, right = st.columns([1.65, 1], gap="large")
+with right:
+    with st.container(key="inspector", border=True, height=620):
+        show_inspector()
+
+with left:
+    if SS.chat:
+        c1, c2 = st.columns([5, 1])
+        if c2.button("New chat", width="stretch"):
+            SS.chat, SS.insp = [], None
+            st.rerun()
+    else:
+        st.markdown(
+            f"<div class='hero'><h2>What do you need to know in the field?</h2>"
+            f"<p>I answer only from the {len(fb.loaded_docs())} PDFs on this laptop, cite the page for every sentence, "
+            f"and say <i>Not in the library</i> instead of guessing. Nothing goes to the internet.</p>"
+            f"<div class='caps'><span>{icon('list-checks', 13)} Cites every sentence</span>"
+            f"<span>{icon('shield-check', 13)} Refuses when unsure</span>"
+            f"<span>{icon('message-square', 13)} Follow-ups and typos</span>"
+            f"<span>{icon('scale', 13)} Svalbard vs Antarctica</span>"
+            f"<span>{icon('sparkles', 13)} Voice in and out</span></div></div>", unsafe_allow_html=True)
+        st.caption("Try one:")
+        show_examples("ex")
+
+    for t, turn in enumerate(SS.chat):
+        if turn["role"] == "user":
+            with st.chat_message("user"):
+                st.markdown(html.escape(turn["text"]))
+        else:
+            with st.chat_message("assistant"):
+                show_answer(turn["res"], t)
+    tail = st.container()
+
+    with st.expander("Speak instead of typing (offline)"):
+        st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}",
+                       on_change=heard)
+
+
+typed = st.chat_input("Ask the agent about polar rules, permits, safety or the generator…", max_chars=2000)
 question = SS.pop("pending", None) or typed
 if question is not None:
     history = [x for x in SS.chat]
     SS.chat.append({"role": "user", "text": question})
-    with st.chat_message("user", avatar="🧑"):
-        st.markdown(html.escape(question))
-    with st.chat_message("assistant", avatar="🧭"):
-        with st.spinner("Searching the library and writing a cited answer…"):
+    with tail:
+        with st.chat_message("user"):
+            st.markdown(html.escape(question))
+        with st.chat_message("assistant"):
+            box = st.status("Reading your question…", expanded=True)
+
+            def on_step(text: str) -> None:
+                box.update(label=text)
+                box.write(text)
             try:
-                res = agent.respond(question, history, threshold=threshold, model=model, safety=safety)
+                res = agent.respond(question, history, threshold=threshold, model=model, safety=safety,
+                                    on_step=on_step)
+                box.update(label="Done", state="complete", expanded=False)
             except Exception as e:  # noqa: BLE001  never leave the user with a stack trace
+                box.update(label="Something went wrong", state="error")
                 msg = str(e)
                 if "index is empty" in msg.lower() or "does not exist" in msg.lower():
                     text = "The library index is missing. Add PDFs in the sidebar, or run `python ingest.py`."
@@ -558,4 +765,6 @@ if question is not None:
     if res.get("searched"):
         SS.chat[-1]["searched"] = res["searched"]
     SS.chat.append({"role": "assistant", "res": res})
+    SS.insp = (len(SS.chat) - 1, 1)
+    SS.insp_off = 0
     st.rerun()

@@ -110,14 +110,23 @@ def from_english(text: str, lang: str, model: str | None) -> str:
     return re.sub(r"\[(\d+)\]", lambda m: tags[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(tags) else "", out)
 
 
+PLACES = ["svalbard", "antarctica", "arctic", "greenland", "norway", "spitsbergen", "iceland", "canada", "alaska"]
+
+
 def standalone(message: str, prev: str, model: str | None) -> str:
     """Turns a follow-up into a full question with the local model ("and Antarctica?" -> "Can I ... in Antarctica?")."""
     try:
         out = _llm("Earlier question: " + prev + "\nFollow-up: " + message + "\n\nRewrite the follow-up as one complete, "
                    "standalone question in English. Keep the earlier topic, but whatever the follow-up names (a new place, "
-                   "item or condition) replaces the matching part of the earlier question. Reply with the question only.",
+                   "item or condition) replaces the matching part of the earlier question. Words like there, it, that "
+                   "or those point back to the earlier question's place or item, so write that place or item out in full. Never add a place that "
+                   "neither question mentions. Reply with the question only.",
                    model)
         out = out.strip().strip('"').splitlines()[0].strip()
+        said = (prev + " " + message).lower()
+        if any(p in out.lower() and p not in said for p in PLACES):      # the model invented a place
+            places = [p.title() for p in PLACES if p in prev.lower()]
+            out = re.sub(r"\bthere\b", "in " + " and ".join(places), message, flags=re.I) if places else ""
         return out if 3 <= len(out.split()) <= 60 else f"{message} ({prev})"
     except Exception:  # noqa: BLE001
         return f"{message} ({prev})"
@@ -156,9 +165,11 @@ def last_question(history: list) -> str | None:
 
 
 def respond(message: str, history: list | None = None, threshold: float | None = None,
-            model: str | None = None, safety: bool = True) -> dict:
-    """One chat turn. history: earlier turns, each {"role": "user"|"assistant", "searched": str, ...}."""
+            model: str | None = None, safety: bool = True, on_step=None) -> dict:
+    """One chat turn. history: earlier turns, each {"role": "user"|"assistant", "searched": str, ...}.
+    on_step(text) is called as the agent moves on, so the UI can show live progress."""
     history = history or []
+    step = on_step or (lambda _text: None)
     msg = " ".join((message or "").split())
     if not msg:
         return chat("Type a question in the box below, or tap one of the examples.")
@@ -177,6 +188,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     lang = language_of(msg)
     english = msg
     if lang:
+        step(f"Translating your {lang} question on the local model…")
         english = to_english(msg, lang, model)
         notes.append(f"Translated from {lang}: *{english}*. "
                      + ("The small offline model can't write reliable " + lang + ", so the answer is in English. "
@@ -202,6 +214,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     searched = english
     prev = last_question(history)
     if prev and is_follow_up(english, history):
+        step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
         notes.append(f"Follow-up, read as: *{searched}*")
 
@@ -209,6 +222,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     if key in _CACHE:
         r = dict(_CACHE[key], seconds=0.0, cached=True)
     else:
+        step(f"Searching {len(fb.loaded_docs())} documents, checking the evidence, writing a cited answer…")
         t0 = time.time()
         r = fb.ask(searched, threshold=threshold, model=model, safety=safety)
         r["seconds"] = round(time.time() - t0, 2)
@@ -222,6 +236,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if lang and not r["refused"] and lang not in EXPERIMENTAL:
         try:
+            step(f"Translating the answer into {lang}…")
             out["translated"] = from_english(r["answer"], lang, model)
         except Exception:  # noqa: BLE001  keep the English answer if translation fails
             notes.append(f"I couldn't translate this answer into {lang} cleanly with the small offline model, "

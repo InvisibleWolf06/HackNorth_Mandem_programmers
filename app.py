@@ -216,31 +216,26 @@ with st.sidebar:
                     f"<span class='pill acc'>{icon('map-pin', 13)} {html.escape(d['tag'])}</span>"
                     f"<span class='pill'>{d['pages']} pages</span></div>", unsafe_allow_html=True)
     with st.expander("Add PDFs to the library", expanded=not docs):
+        st.caption("Drop PDFs here, or copy them into the library folder: Fieldbook indexes new files by itself.")
         ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
                                key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
-        if ups and st.button("Add to library", width="stretch"):
+        if ups:
             for u in ups:
-                try:
-                    _, msg = fb.add_pdf(u.name, u.getvalue())
-                    st.toast(msg)
-                except ValueError as e:
-                    st.error(str(e))
+                with st.spinner(f"Reading and indexing {u.name}…"):
+                    try:
+                        _, msg = fb.add_pdf(u.name, u.getvalue())
+                        SS.setdefault("notices", []).append(msg)
+                    except Exception as e:  # noqa: BLE001
+                        SS.setdefault("notices", []).append(f"Could not add {u.name}: {e}")
             SS.up_n = SS.get("up_n", 0) + 1
-            SS.needs_index = True
             st.rerun()
-        if SS.get("needs_index"):
-            st.caption("New PDFs added. Rebuild the index so answers can use them.")
-        if st.button("Rebuild index", width="stretch", type="primary" if SS.get("needs_index") else "secondary"):
-            with st.spinner("Indexing the library (can take a minute)…"):
+        if st.button("Check the library folder now", width="stretch"):
+            with st.spinner("Looking for new PDFs…"):
                 ok, out = fb.reindex()
-            SS.needs_index = not ok
-            (st.success if ok else st.warning)("Index rebuilt." if ok else out)
-            if ok:
-                with st.popover("ingest.py output"):
-                    st.code(out)
+            (st.success if ok else st.warning)(out)
     if docs:
         with st.expander("Remove a document"):
-            st.caption("Press and hold for 1.2 s. The PDF moves to library/_removed/; re-run ingest.py after.")
+            st.caption("Press and hold for 1.2 s. The PDF moves to library/_removed/ and leaves the index.")
             for i, d in enumerate(docs):
                 if st.button(f"Hold to remove {d['label']}", key=f"rm{i}", width="stretch"):
                     dest = fb.remove_doc(d["file"])
@@ -255,223 +250,246 @@ except TypeError:  # older Streamlit
     import streamlit.components.v1 as components
     components.html(HOLD_JS, height=0)
 
-# ---------------------------------------------------------------- question box
-st.markdown("# Ask the polar library")
-st.caption("Answers come only from the PDFs in the library, with numbered page citations. "
-           "If the library does not cover it, Fieldbook says so instead of guessing.")
+# ---------------------------------------------------------------- chat agent (main area)
+import agent  # noqa: E402  conversation layer: greetings, follow-ups, typos, Hindi/Tamil, cache
 
-STARTERS = ["What should I do if ", "Is it allowed to ", "How do I ", "What are the rules for ",
-            "Rock samples: Svalbard vs Antarctica?", "Wi-Fi password at Troll station?"]
-CHIP_FULL = {"Rock samples: Svalbard vs Antarctica?": "Can I take rock samples home from Svalbard and from Antarctica?",
-             "Wi-Fi password at Troll station?": "What is the Wi-Fi password at Troll station?"}
+SS.setdefault("chat", [])          # turns: {"role": "user", "text", "searched"} / {"role": "assistant", "res"}
+SS.setdefault("open_src", {})      # (turn, source) -> page offset, for the page viewer
+
+# New PDFs in library/ are picked up by themselves (checked every 20 s while the app is in use).
+if not fb.fake_mode() and time.time() - SS.get("last_sync", 0) > 20:
+    SS.last_sync = time.time()
+    try:
+        for label, n in fb.sync_library():
+            SS.setdefault("notices", []).append(
+                f"New document indexed: {label} ({n} passages)." if n else f"{label} has no text layer, so it cannot be searched.")
+    except Exception as e:  # noqa: BLE001
+        SS.setdefault("notices", []).append(f"Could not index new PDFs: {e}")
+for note in SS.pop("notices", []):
+    st.toast(note)
+
+if DEMO:  # slider only in demo runs: $env:FIELDBOOK_DEMO="1"
+    with st.sidebar:
+        threshold = st.slider("Refusal gate", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05, key="gate",
+                              help="Below this best-passage score Fieldbook refuses instead of guessing.")
+else:
+    threshold = float(fb.DEFAULT_THRESHOLD)
 
 
-def set_q(text: str, auto: bool = False) -> None:
-    SS.qbox = text
-    SS.auto_ask = auto
+def ask_now(text: str) -> None:
+    SS.pending = text
 
 
-
-def view_src(i: int) -> None:
-    SS.view, SS.page_shift = i, 0
-
-
-def shift(d: int) -> None:
-    SS.page_shift = SS.get("page_shift", 0) + d
+@st.cache_data(max_entries=64, show_spinner=False)
+def page_png(file: str, page: int, snippet: str) -> bytes | None:
+    return fb.page_image(file, page, snippet)
 
 
-left, right = st.columns([3, 2], gap="large")
-with left:
-    chip_cols = st.columns(3) + st.columns(3)
-    for c, s in zip(chip_cols, STARTERS):
-        full = s.endswith("?")
-        c.button(s.strip() + ("" if full else "…"), key="chip" + s, width="stretch",
-                 on_click=set_q, args=(CHIP_FULL.get(s, s), full))
+def numbered(r: dict) -> tuple[str, list[dict]]:
+    """Answer HTML with [Doc, p.N] replaced by numbered markers, plus the numbered sources."""
+    srcs: list[dict] = []
 
-    with st.form("ask", clear_on_submit=False, border=False):
-        qc, bc = st.columns([6, 1])
-        question = qc.text_input("Question", key="qbox", label_visibility="collapsed",
-                                 placeholder="Type a question and press Enter")
-        asked = bc.form_submit_button("Ask", width="stretch")
+    def find(doc, page):
+        for h in r["hits"]:
+            if h["doc"] == doc and h["page"] == page:
+                return h
+        same = [h for h in r["hits"] if h["doc"] == doc]
+        return dict(same[0], page=page) if same else {"doc": doc, "page": page, "text": "", "score": 0.0,
+                                                      "file": fb.doc_file(doc)}
 
-    # ---- offline voice (voice.py): Whisper-tiny in, Piper out. Nothing leaves the laptop.
-    def heard() -> None:
-        clip = SS.get(f"mic{SS.get('mic_n', 0)}")
-        if clip is None:
-            return
+    def sub(m):
+        doc, page = m.group(1).strip(), int(m.group(2))
+        for i, s_ in enumerate(srcs, 1):
+            if s_["doc"] == doc and s_["page"] == page:
+                return f"<sup class='cite'>{i}</sup>"
+        srcs.append(find(doc, page))
+        return f"<sup class='cite'>{len(srcs)}</sup>"
+
+    body = html.escape(r["answer"].replace(fb.SAFETY_LINE, "").strip())
+    body = fb.CITE_RE.sub(sub, body).replace("\n", "<br>")
+    return body, (srcs or list(r["hits"][:3]))
+
+
+WARN_RE = re.compile(r"[^.!?]*\b(never|do not|don't|danger|warning|caution|must|avoid|risk|immediately)\b[^.!?]*[.!?]", re.I)
+
+
+def show_examples(prefix: str) -> None:
+    cols = st.columns(2)
+    for i, ex in enumerate(agent.EXAMPLES):
+        cols[i % 2].button(ex, key=f"{prefix}{i}", width="stretch", on_click=ask_now, args=(ex,))
+
+
+def show_answer(res: dict, t: int) -> None:
+    if res["kind"] == "chat":
+        st.markdown(res["text"])
+        return
+    r = res["r"]
+    for n in res.get("notes", []):
+        st.caption(n)
+    conf = {"green": ("ok", "High confidence"), "amber": ("acc", "Check the source"),
+            "red": ("bad", "Not supported")}.get(r["confidence"], ("acc", "Check the source"))
+    took = "instant (asked before)" if r.get("cached") else f"{r['seconds']:.1f} s"
+    st.markdown(f"<span class='pill'>{icon('clock', 14)} {took}</span>"
+                f"<span class='pill {conf[0]}'>{icon('shield-alert', 14)} {conf[1]} · best match {float(r['best'] or 0):.2f}</span>",
+                unsafe_allow_html=True)
+
+    if r["refused"]:
+        near = sorted({h["doc"] for h in r["hits"][:3]})
+        st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
+                    f"<p>I searched all {len(fb.loaded_docs())} documents and none of them covers this, so I won't guess. "
+                    f"The closest passage scored {float(r['best'] or 0):.2f}, below the {threshold:.2f} I need to answer.</p>"
+                    f"<p>Closest documents: {html.escape(', '.join(near)) or 'none'}.</p></div>", unsafe_allow_html=True)
+        st.caption("Questions I can answer:")
+        show_examples(f"ref{t}_")
+        return
+
+    body, srcs = numbered(r)
+    if safety and any(w in res["searched"].lower() for w in fb.SAFETY_WORDS):
+        warns = []
+        for s_ in [fb.CITE_RE.sub("", r["answer"])] + [h["text"] for h in r["hits"][:3]]:
+            for m in WARN_RE.finditer(s_):
+                w = " ".join(m.group(0).split())
+                if 15 < len(w) < 260 and w not in warns:
+                    warns.append(w)
+        items = "".join(f"<li>{html.escape(w)}</li>" for w in warns[:4])
+        st.markdown(f"<div class='card safety'><h4>{icon('triangle-alert', 22)} Safety first</h4>"
+                    f"<ul>{items}</ul><p><b>{html.escape(fb.SAFETY_LINE)}</b></p></div>", unsafe_allow_html=True)
+
+    if r["conflict"]:
+        sv, an = r["conflict"][0], r["conflict"][1]
+        st.markdown(f"<div class='card juris'><h4>{icon('scale', 22)} Two jurisdictions, two rulebooks</h4>"
+                    f"<p>Svalbard follows Norwegian law; Antarctica follows the Antarctic Treaty System. "
+                    f"I show both rules separately instead of merging them.</p></div>", unsafe_allow_html=True)
+        j1, j2 = st.columns(2)
+        for col, title, h in ((j1, "Norway / Svalbard", sv), (j2, "Antarctica", an)):
+            col.markdown(f"<div class='card juris'><h4>{icon('map-pin', 18)} {title}</h4>"
+                         f"<p><b>{html.escape(h['doc'])}, p.{h['page']}</b></p>"
+                         f"<p>{html.escape(h['text'][:380])}…</p></div>", unsafe_allow_html=True)
+
+    st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4><div class='body'>{body}</div></div>",
+                unsafe_allow_html=True)
+    if res.get("translated"):
+        st.markdown(f"<div class='card'><h4>{icon('sparkles', 20)} In {res['lang']}</h4>"
+                    f"<div class='body'>{html.escape(res['translated'])}</div></div>", unsafe_allow_html=True)
+
+    b1, b2 = st.columns([1, 3])
+    if b1.button("Read aloud", key=f"say{t}", width="stretch"):
         try:
             import voice
-            text = voice.transcribe(clip.getvalue()).strip()
+            spoken = fb.CITE_RE.sub("", r["answer"]).replace(fb.SAFETY_LINE, "").strip()
+            SS[f"wav{t}"] = voice.speak(spoken)
         except Exception as e:  # noqa: BLE001
-            SS.voice_err = f"Voice input failed: {e}"
-            return
-        SS.mic_n = SS.get("mic_n", 0) + 1          # fresh recorder next time
-        if text:
-            set_q(text, True)
+            st.warning(f"Voice output failed: {e}")
+    if SS.get(f"wav{t}"):
+        b2.audio(SS[f"wav{t}"], format="audio/wav", autoplay=True)
 
-    with st.expander("Ask by voice (offline)"):
-        st.audio_input("Record your question, then stop", key=f"mic{SS.get('mic_n', 0)}", on_change=heard)
-        if SS.get("voice_err"):
-            st.warning(SS.pop("voice_err"))
-
-    if DEMO:  # slider only in demo runs: $env:FIELDBOOK_DEMO="1"
-        g1, g2 = st.columns([2, 3])
-        threshold = g1.slider("Refusal gate", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05, key="gate",
-                              help="Below this best-passage score the app refuses instead of guessing.")
-        g2.markdown(f"<div style='color:var(--muted);font-size:.9em;padding-top:1.9rem'>"
-                    f"{icon('shield-alert', 15)} Higher = stricter: refuses more often. Lower = answers more.</div>",
+    st.markdown(f"**{icon('book-open', 16)} Sources**: tap one to see the page with the passage highlighted.",
+                unsafe_allow_html=True)
+    for i, s_ in enumerate(srcs, 1):
+        k = (t, i)
+        opened = k in SS.open_src
+        c1, c2 = st.columns([5, 1])
+        c1.markdown(f"<div class='card' style='padding:.6rem .9rem;margin:.15rem 0;'>"
+                    f"<sup class='cite'>{i}</sup> <b>{html.escape(s_['doc'])}</b> · page {s_['page']} "
+                    f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(s_['doc'])}</span><br>"
+                    f"<span style='color:var(--muted)'>{html.escape((s_.get('text') or '')[:220])}…</span></div>",
                     unsafe_allow_html=True)
-    else:
-        threshold = float(fb.DEFAULT_THRESHOLD)
-
-    if SS.pop("auto_ask", False) and SS.qbox.strip():
-        asked, question = True, SS.qbox
-
-    # ---------------------------------------------------------------- run
-    if asked and question.strip():
-        slot = st.empty()
-        with slot.container():
-            bar = st.progress(0, text="Checking spelling against the library…")
-            st.markdown("<div class='card'>" + "".join(f"<div class='skel' style='width:{w}%'></div>"
-                        for w in (35, 92, 88, 70)) + "</div>", unsafe_allow_html=True)
-            suggestion = fb.did_you_mean(question)
-            bar.progress(30, text="Searching the library…")
-            time.sleep(0.05)
-            bar.progress(60, text="Writing the answer with the local model…")
-            r = fb.ask(question, threshold=threshold, model=model, safety=safety)
-            bar.progress(100, text="Done")
-        slot.empty()
-        SS.result = {"q": question, "r": r, "suggestion": suggestion, "safety": safety, "threshold": threshold}
-        SS.view, SS.page_shift, SS.srcs = 0, 0, []
-
-
-    def numbered_sources(r: dict) -> tuple[str, list[dict]]:
-        """Replaces [Doc, p.N] with [n] and returns the numbered sources."""
-        srcs: list[dict] = []
-
-        def find(doc, page):
-            for h in r["hits"]:
-                if h["doc"] == doc and h["page"] == page:
-                    return h
-            same = [h for h in r["hits"] if h["doc"] == doc]
-            return dict(same[0], page=page) if same else {"doc": doc, "page": page, "text": "", "score": 0.0,
-                                                          "file": fb.doc_file(doc)}
-
-        def sub(m):
-            doc, page = m.group(1).strip(), int(m.group(2))
-            for i, s in enumerate(srcs, 1):
-                if s["doc"] == doc and s["page"] == page:
-                    return f"<sup class='cite'>{i}</sup>"
-            srcs.append(find(doc, page))
-            return f"<sup class='cite'>{len(srcs)}</sup>"
-
-        body = html.escape(r["answer"].replace(fb.SAFETY_LINE, "").strip())
-        body = fb.CITE_RE.sub(sub, body).replace("\n", "<br>")
-        if not srcs:
-            srcs = list(r["hits"][:3])
-        return body, srcs
-
-
-    WARN_RE = re.compile(r"[^.!?]*\b(never|do not|don't|danger|warning|caution|must|avoid|risk|immediately)\b[^.!?]*[.!?]",
-                         re.I)
-
-    res = SS.result
-    if res:
-        r = res["r"]
-        if res["suggestion"]:
-            sc1, sc2 = st.columns([4, 1])
-            sc1.markdown(f"{icon('sparkles', 16)} Did you mean: **{html.escape(res['suggestion'])}**",
-                         unsafe_allow_html=True)
-            sc2.button("Ask that", key="dym", on_click=set_q, args=(res["suggestion"], True), width="stretch")
-
-        fast = r["seconds"] < 10
-        conf = {"green": ("ok", "High confidence"), "amber": ("acc", "Medium confidence"),
-                "red": ("bad", "Not supported")}.get(r["confidence"], ("acc", "Medium confidence"))
-        st.markdown(f"<span class='pill {'ok' if fast else 'bad'}'>{icon('clock', 14)} {r['seconds']:.1f} s "
-                    f"{'· under 10 s' if fast else '· over 10 s target'}</span>"
-                    f"<span class='pill {conf[0]}'>{icon('shield-alert', 14)} {conf[1]} · best {float(r['best'] or 0):.2f}</span>"
-                    f"<span class='pill'>{icon('cpu', 14)} {html.escape(r['engine'])}</span>", unsafe_allow_html=True)
-
-        if r["refused"]:
-            st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
-                        f"<p>None of the {len(docs)} documents cover this, so Fieldbook will not guess. "
-                        f"The closest passage scored {float(r['best'] or 0):.2f}, below the gate of {res['threshold']:.2f}.</p>"
-                        f"<p>Try a question about the Antarctic Treaty, the Madrid Protocol, Svalbard law, "
-                        f"polar field safety or the generator.</p></div>", unsafe_allow_html=True)
-        else:
-            body, srcs = numbered_sources(r)
-            SS.srcs = srcs
-            safety_q = res["safety"] and (bool(r.get("safety")) or any(w in res["q"].lower() for w in fb.SAFETY_WORDS))
-            if safety_q:
-                warns = []
-                for s in [fb.CITE_RE.sub("", r["answer"])] + [h["text"] for h in r["hits"][:3]]:
-                    for m in WARN_RE.finditer(s):
-                        w = " ".join(m.group(0).split())
-                        if 15 < len(w) < 260 and w not in warns:
-                            warns.append(w)
-                items = "".join(f"<li>{html.escape(w)}</li>" for w in warns[:4])
-                st.markdown(f"<div class='card safety'><h4>{icon('triangle-alert', 22)} Safety first</h4>"
-                            f"<ul>{items}</ul><p><b>{html.escape(fb.SAFETY_LINE)}</b></p></div>", unsafe_allow_html=True)
-
-            if r["conflict"]:
-                sv, an = r["conflict"][0], r["conflict"][1]
-                st.markdown(f"<div class='card juris'><h4>{icon('scale', 22)} Different jurisdictions</h4>"
-                            f"<p>Svalbard follows Norwegian law; Antarctica follows the Antarctic Treaty System. "
-                            f"The rules differ, so read both.</p></div>", unsafe_allow_html=True)
-                j1, j2 = st.columns(2)
-                for col, title, h in ((j1, "Norway / Svalbard", sv), (j2, "Antarctic Treaty", an)):
-                    col.markdown(f"<div class='card juris'><h4>{icon('map-pin', 18)} {title}</h4>"
-                                 f"<p><b>{html.escape(h['doc'])}, p.{h['page']}</b></p>"
-                                 f"<p>{html.escape(h['text'][:420])}…</p></div>", unsafe_allow_html=True)
-
-            st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4>"
-                        f"<div class='body'>{body}</div></div>", unsafe_allow_html=True)
-
-            if st.button("Read the answer aloud", key="speak"):
-                try:
-                    import voice
-                    spoken = fb.CITE_RE.sub("", r["answer"]).replace(fb.SAFETY_LINE, "").strip()
-                    st.audio(voice.speak(spoken), format="audio/wav", autoplay=True)
-                except Exception as e:  # noqa: BLE001
-                    st.warning(f"Voice output failed: {e}")
-
-            st.markdown(f"#### {icon('book-open', 18)} Sources · click to open the page", unsafe_allow_html=True)
-            for i, s in enumerate(srcs, 1):
-                c1, c2 = st.columns([5, 1])
-                c1.markdown(f"<div class='card' style='padding:.7rem 1rem;margin:.2rem 0;'>"
-                            f"<sup class='cite'>{i}</sup> <b>{html.escape(s['doc'])}</b> · page {s['page']} "
-                            f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(s['doc'])}</span><br>"
-                            f"<span style='color:var(--muted)'>{html.escape((s.get('text') or '')[:260])}…</span></div>",
-                            unsafe_allow_html=True)
-                c2.button(f"Open [{i}]", key=f"open{i}", width="stretch", type="primary" if SS.get("view") == i - 1 else "secondary",
-                          on_click=view_src, args=(i - 1,))
-
-
-# ---------------------------------------------------------------- source viewer (right)
-with right:
-    st.markdown(f"<div class='viewer-h'>{icon('file-text', 18)} Source viewer</div>", unsafe_allow_html=True)
-    srcs = SS.get("srcs") or []
-    res = SS.result
-    if not res or res["r"]["refused"] or not srcs:
-        st.markdown("<div class='card' style='color:var(--muted)'>Ask a question: the cited PDF page opens here "
-                    "with the passage highlighted.</div>", unsafe_allow_html=True)
-    else:
-        idx = min(SS.get("view", 0), len(srcs) - 1)
-        src = srcs[idx]
-        page = src["page"] + SS.get("page_shift", 0) if isinstance(src["page"], int) else src["page"]
-        st.markdown(f"<sup class='cite'>{idx + 1}</sup> <b>{html.escape(src['doc'])}</b> · page {page} "
-                    f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(src['doc'])}</span>",
-                    unsafe_allow_html=True)
-        n1, n2, n3 = st.columns(3)
-        n1.button("‹ Prev page", on_click=shift, args=(-1,), width="stretch", disabled=not isinstance(page, int) or page <= 1)
-        n2.button("Cited page", on_click=view_src, args=(idx,), width="stretch")
-        n3.button("Next page ›", on_click=shift, args=(1,), width="stretch")
-        hl = src.get("text", "") if SS.get("page_shift", 0) == 0 else ""
-        png = fb.page_image(src.get("file"), page, hl) if isinstance(page, int) else None
-        with st.container(height=760, border=True):
-            if png:
-                st.image(png, width="stretch")
+        if c2.button("Hide page" if opened else "Show page", key=f"src{t}_{i}", width="stretch"):
+            if opened:
+                SS.open_src.pop(k)
             else:
-                st.info("Page preview not available: the PDF is not in library/.")
-        if hl:
-            st.caption("Highlighted passage: " + hl[:300] + "…")
+                SS.open_src[k] = 0
+            st.rerun()
+        if opened and isinstance(s_["page"], int):
+            off = SS.open_src[k]
+            page = max(1, s_["page"] + off)
+            n1, n2, n3 = st.columns(3)
+            if n1.button("‹ Previous page", key=f"pv{t}_{i}", width="stretch", disabled=page <= 1):
+                SS.open_src[k] = off - 1
+                st.rerun()
+            if n2.button("Cited page", key=f"cp{t}_{i}", width="stretch", disabled=off == 0):
+                SS.open_src[k] = 0
+                st.rerun()
+            if n3.button("Next page ›", key=f"nx{t}_{i}", width="stretch"):
+                SS.open_src[k] = off + 1
+                st.rerun()
+            png = page_png(s_.get("file") or "", page, s_.get("text", "") if off == 0 else "")
+            if png:
+                st.image(png, width="stretch", caption=f"{s_['doc']}, page {page}"
+                         + (" · cited passage highlighted" if off == 0 else ""))
+            else:
+                st.info("This page is not available (the PDF is not in library/).")
+
+
+# ---------------------------------------------------------------- header
+h1, h2 = st.columns([5, 1])
+h1.markdown("# Ask the polar library")
+if SS.chat and h2.button("New chat", width="stretch"):
+    SS.chat, SS.open_src = [], {}
+    st.rerun()
+st.caption("I answer only from the PDFs in the library, cite the page for every sentence, "
+           "and say *Not in the library* instead of guessing. Follow-up questions work too.")
+
+# ---------------------------------------------------------------- conversation
+if not SS.chat:
+    with st.chat_message("assistant", avatar="🧭"):
+        st.markdown(f"Hi, I'm **Fieldbook**. I have **{len(fb.loaded_docs())} documents** on this laptop: "
+                    "Antarctic and Svalbard treaties and laws, field-safety manuals and the generator manual. "
+                    "Type a question below, speak it, or tap one of these:")
+        show_examples("ex")
+
+for t, turn in enumerate(SS.chat):
+    if turn["role"] == "user":
+        with st.chat_message("user", avatar="🧑"):
+            st.markdown(html.escape(turn["text"]))
+    else:
+        with st.chat_message("assistant", avatar="🧭"):
+            show_answer(turn["res"], t)
+
+# ---------------------------------------------------------------- input: typed, spoken or tapped
+
+
+def heard() -> None:
+    clip = SS.get(f"mic{SS.get('mic_n', 0)}")
+    if clip is None:
+        return
+    try:
+        import voice
+        text = voice.transcribe(clip.getvalue()).strip()
+    except Exception as e:  # noqa: BLE001
+        SS.setdefault("notices", []).append(f"Voice input failed: {e}")
+        return
+    SS.mic_n = SS.get("mic_n", 0) + 1
+    if text:
+        SS.pending = text
+    else:
+        SS.setdefault("notices", []).append("I couldn't hear a question in that recording. Try again a bit closer.")
+
+
+with st.expander("Speak instead of typing (offline)"):
+    st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}", on_change=heard)
+
+typed = st.chat_input("Ask about polar rules, permits, safety or the generator…", max_chars=2000)
+question = SS.pop("pending", None) or typed
+if question is not None:
+    history = [x for x in SS.chat]
+    SS.chat.append({"role": "user", "text": question})
+    with st.chat_message("user", avatar="🧑"):
+        st.markdown(html.escape(question))
+    with st.chat_message("assistant", avatar="🧭"):
+        with st.spinner("Searching the library and writing a cited answer…"):
+            try:
+                res = agent.respond(question, history, threshold=threshold, model=model, safety=safety)
+            except Exception as e:  # noqa: BLE001  never leave the user with a stack trace
+                msg = str(e)
+                if "index is empty" in msg.lower() or "does not exist" in msg.lower():
+                    text = "The library index is missing. Add PDFs in the sidebar, or run `python ingest.py`."
+                elif "connect" in msg.lower() or "refused" in msg.lower():
+                    text = "I can't reach the local model. Start the **Ollama** app, then ask again."
+                else:
+                    text = f"Something went wrong while answering: {msg}"
+                res = agent.chat(text)
+    if res.get("searched"):
+        SS.chat[-1]["searched"] = res["searched"]
+    SS.chat.append({"role": "assistant", "res": res})
+    st.rerun()

@@ -53,6 +53,14 @@ GREEN_AT = getattr(config, "GREEN_AT", DEFAULT_THRESHOLD + 0.15)
 MODELS = ["llama3.2:3b", "qwen2.5:3b"]
 
 
+def _label(name: str) -> str:
+    try:
+        import ingest
+        return ingest.label_for(name)
+    except Exception:  # noqa: BLE001
+        return DOC_NAMES.get(name, name)
+
+
 def fake_mode() -> bool:
     return os.environ.get("FIELDBOOK_FAKE", "") == "1"
 
@@ -287,7 +295,7 @@ def loaded_docs() -> list[dict]:
     """Every PDF in library/, with its label, tag and page count."""
     out = []
     for path in sorted(glob.glob(os.path.join(LIBRARY, "*.pdf"))):
-        label = DOC_NAMES.get(os.path.basename(path), os.path.basename(path))
+        label = _label(os.path.basename(path))
         pages = sum(1 for p in _load_pages() if p["file"] == path)
         out.append({"file": path, "label": label, "tag": doc_tag(label), "pages": pages})
     return out
@@ -301,6 +309,10 @@ def remove_doc(path: str) -> str:
     dest = os.path.join(dest_dir, os.path.basename(path))
     os.replace(path, dest)
     _PAGES, _VOCAB = None, None
+    try:
+        sync_library()          # drops the removed PDF's passages from the index
+    except Exception:  # noqa: BLE001
+        pass
     return dest
 
 
@@ -320,17 +332,82 @@ def did_you_mean(question: str) -> str | None:
     """Respells unknown words with the closest technical term in the library, else None."""
     import difflib
     vocab = vocabulary()
-    if not vocab:
+    if not vocab or len(question.split()) > 30:   # long messages: too slow and too risky to respell
         return None
     changed = False
     out = []
     for tok in re.findall(r"\w+|\W+", question):
         low = tok.lower()
         if tok.isalpha() and tok[0].islower() and len(low) >= 5 and low not in vocab and low not in _STOP:  # names (Troll) stay
-            m = difflib.get_close_matches(low, vocab, n=1, cutoff=0.8)
+            m = difflib.get_close_matches(low, vocab, n=1, cutoff=0.88)
             if m and m[0] != low:
                 tok = m[0].capitalize() if tok[0].isupper() else m[0]
                 changed = True
         out.append(tok)
     fixed = "".join(out)
     return fixed if changed and fixed.lower() != question.lower() else None
+
+
+# ---------------------------------------------------------------- library changes (auto-index)
+def _forget_index() -> None:
+    """New or removed PDFs: drop the cached pages, vocabulary and the engine's in-memory index."""
+    global _PAGES, _VOCAB
+    _PAGES, _VOCAB = None, None
+    try:
+        import answer
+        answer._store = None
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import agent
+        agent.clear_cache()
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def add_pdf(name: str, data: bytes) -> tuple[str, str]:
+    """Saves an uploaded PDF into library/ and indexes it straight away. Returns (path, message)."""
+    base = re.sub(r"[^A-Za-z0-9_.-]+", "_", os.path.basename(name)).strip("._") or "document.pdf"
+    if not base.lower().endswith(".pdf"):
+        base += ".pdf"
+    if not data.startswith(b"%PDF"):
+        raise ValueError(f"{name} is not a PDF file.")
+    os.makedirs(LIBRARY, exist_ok=True)
+    path = os.path.join(LIBRARY, base)
+    with open(path, "wb") as f:
+        f.write(data)
+    done = sync_library([base])
+    if done and done[0][1]:
+        return path, f"Added {done[0][0]}: {done[0][1]} passages indexed."
+    return path, f"Saved {base}, but it has no text layer (a scan?), so it cannot be searched."
+
+
+def sync_library(only: list[str] | None = None) -> list[tuple[str, int]]:
+    """Indexes PDFs in library/ that the index does not have yet. Cheap when nothing changed."""
+    if fake_mode():
+        _forget_index()
+        return []
+    import ingest
+    done = ingest.sync(only)
+    gone = False
+    try:
+        import answer
+        if answer._store is not None:
+            have = {m["file"] for m in answer._store["metas"]}
+            gone = have != {os.path.basename(p) for p in glob.glob(os.path.join(LIBRARY, "*.pdf"))}
+    except Exception:  # noqa: BLE001
+        pass
+    if done or gone:
+        _forget_index()
+    return done
+
+
+def reindex() -> tuple[bool, str]:
+    """Sidebar button: index anything new. Returns (ok, message)."""
+    try:
+        done = sync_library()
+    except Exception as e:  # noqa: BLE001
+        return False, f"Indexing failed: {e}"
+    if not done:
+        return True, "The index already has every PDF in the library."
+    return True, "\n".join(f"{label}: {n} passages" for label, n in done)

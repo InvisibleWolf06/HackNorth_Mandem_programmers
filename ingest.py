@@ -132,6 +132,64 @@ def embed(texts):
     return fake_embed(texts) if FAKE else real_embed(["search_document: " + t for t in texts])
 
 
+def label_for(name: str) -> str:
+    """Citation label: from DOC_NAMES, else made from the file name (new uploads work too)."""
+    return DOC_NAMES.get(name) or Path(name).stem.replace("_", " ").replace("-", " ").title()
+
+
+def region_for(name: str) -> str:
+    if name in REGION:
+        return REGION[name]
+    n = name.lower()
+    if any(w in n for w in ("svalbard", "spitsbergen", "longyearbyen", "unis")):
+        return "Svalbard"
+    if any(w in n for w in ("antarc", "atcm", "usap", "madrid")):
+        return "Antarctica"
+    return "General"
+
+
+def open_collection():
+    client = chromadb.PersistentClient(path=str(INDEX_DIR))
+    return client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+
+
+def index_file(col, pdf: Path) -> int:
+    """(Re)index one PDF. Returns the number of chunks, 0 if it has no text layer."""
+    name = pdf.name
+    label = label_for(name)
+    chunks = read_pdf(pdf)
+    if not chunks:
+        return 0
+    col.delete(where={"file": name})          # remove any old chunks of this file
+    batch = 32
+    for b in range(0, len(chunks), batch):
+        part = chunks[b:b + batch]
+        texts = [c for _, c in part]
+        col.add(
+            ids=[f"{name}::{b + k}" for k in range(len(part))],
+            documents=texts,
+            embeddings=embed(texts),
+            metadatas=[{"file": name, "doc": label, "page": p, "region": region_for(name)} for p, _ in part],
+        )
+    return len(chunks)
+
+
+def indexed_files(col) -> set:
+    return {m["file"] for m in col.get(include=["metadatas"])["metadatas"]}
+
+
+def sync(only=None) -> list:
+    """Index every PDF in library/ that is not in the index yet (or just `only`, a list of file names).
+    Drops chunks of PDFs that were removed. Returns [(label, chunks)] for what was indexed."""
+    col = open_collection()
+    have = indexed_files(col)
+    on_disk = {p.name: p for p in LIBRARY.glob("*.pdf")}
+    for gone in have - set(on_disk):
+        col.delete(where={"file": gone})
+    todo = [on_disk[n] for n in (only or sorted(set(on_disk) - have)) if n in on_disk]
+    return [(label_for(p.name), index_file(col, p)) for p in todo]
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build the Fieldbook index from library/")
     ap.add_argument("--reset", action="store_true", help="delete index/ and rebuild")
@@ -144,8 +202,7 @@ def main():
         shutil.rmtree(INDEX_DIR)
         print("Old index deleted.")
 
-    client = chromadb.PersistentClient(path=str(INDEX_DIR))
-    col = client.get_or_create_collection(COLLECTION, metadata={"hnsw:space": "cosine"})
+    col = open_collection()
 
     pdfs = sorted(LIBRARY.glob("*.pdf"))
     if not pdfs:
@@ -154,32 +211,12 @@ def main():
     print(f"Mode: {'TEST (FIELDBOOK_FAKE=1)' if FAKE else 'REAL (Ollama ' + EMBED_MODEL + ')'}")
     total = 0
     for pdf in pdfs:
-        name = pdf.name
-        if name not in DOC_NAMES:
-            print(f"WARNING {name}: not in DOC_NAMES, skipped. Rename it or add it to DOC_NAMES.")
+        n = index_file(col, pdf)
+        if not n:
+            print(f"WARNING {pdf.name}: no text (scanned?). Swap it for its backup link.")
             continue
-        label = DOC_NAMES[name]
-        chunks = read_pdf(pdf)
-        if not chunks:
-            print(f"WARNING {name}: no text (scanned?). Swap it for its backup link.")
-            continue
-
-        # remove any old chunks of this file, then add the new ones
-        col.delete(where={"file": name})
-        batch = 32
-        for b in range(0, len(chunks), batch):
-            part = chunks[b:b + batch]
-            texts = [c for _, c in part]
-            col.add(
-                ids=[f"{name}::{b + k}" for k in range(len(part))],
-                documents=texts,
-                embeddings=embed(texts),
-                metadatas=[{"file": name, "doc": label, "page": p,
-                            "region": REGION.get(name, "General")} for p, _ in part],
-            )
-        pages = len({p for p, _ in chunks})
-        print(f"{label:<40} {len(chunks):>4} chunks  ({pages} pages with text)")
-        total += len(chunks)
+        print(f"{label_for(pdf.name):<40} {n:>4} chunks")
+        total += n
 
     print(f"Done: {total} chunks in {INDEX_DIR}")
 

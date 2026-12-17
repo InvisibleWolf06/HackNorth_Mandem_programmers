@@ -20,7 +20,8 @@ SYSTEM = (
     "You are Fieldbook, an assistant for polar field teams. Answer ONLY from the numbered passages below. "
     "End every sentence with the source tag of the passage it comes from, copied exactly, "
     "for example [Antarctic Treaty 1959, p.3]. Never invent a tag or a page. "
-    "Give a direct answer first (yes / no / the rule), then the key condition or exception. "
+    "Start with the direct answer: for a yes/no question say yes or no; otherwise give the rule or the steps. "
+    "Then give the key condition or exception. Never mention passage numbers. "
     "Use every passage that answers the question, each with its own tag; when a treaty or law states the rule, "
     "cite that article. "
     "If two passages come from different places (for example Svalbard and Antarctica) and their rules differ, "
@@ -214,6 +215,9 @@ def _rerank_gate(hits):
 def _clean_tags(text, passages):
     """Keep only tags that name a passage we sent; fix slips like '[Doc p.5]' or '[Doc, page 5]'."""
     valid = {(h["doc"], h["page"]) for h in passages}
+    text = re.sub(r"\(([^()\[\]]+?),\s*(?:p\.|page)\s*(\d+)\)", r"[\1, p.\2]", text)      # (Doc, p.5) -> [Doc, p.5]
+    text = re.sub(r"\b(?:according to |as stated in |in )?passage \d+,?\s*", "", text, flags=re.I)
+    text = re.sub(r"(\[[^\[\]]+, p\.\d+\])(\s*\1)+", r"\1", text)                     # same tag twice in a row
     text = re.sub(r"\[([^\[\]]+?),?\s*(?:p\.|page)\s*(\d+)\]", r"[\1, p.\2]", text)
 
     def fix(m):
@@ -282,7 +286,8 @@ def answer(question, model=None, threshold=None, use_gate=True):
         resp = ollama.chat(model=model, messages=msgs, options=opts)
     out["model"] = model
     text = resp["message"]["content"].strip()
-    if text.lower().startswith(config.REFUSAL.lower().rstrip(".")) and len(text) < 60:
+    said_refusal = config.REFUSAL.lower().rstrip(".") in text.lower()
+    if said_refusal and (text.lower().startswith(config.REFUSAL.lower().rstrip(".")) or len(text) < 200):
         out.update(refused=True, confidence="red")
         text = config.REFUSAL
     else:

@@ -43,7 +43,7 @@ SYNONYMS = {
 }
 TOP_K = 5                               # passages returned (shown as sources)
 SEND_K = 4                              # passages sent to the LLM
-GATE_THRESHOLD = _env("THRESHOLD", 0.65, float)                  # best similarity below this -> refuse (tune with eval.py)
+GATE_THRESHOLD = _env("THRESHOLD", 0.60, float)                  # best similarity below this -> refuse (tune with eval.py)
 GREEN_AT = 0.75                         # meter: >= green, >= GATE amber, else red
 
 SAFETY_WORDS = [

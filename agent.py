@@ -248,3 +248,31 @@ def clear_cache() -> None:
     global _WORDS
     _CACHE.clear()
     _WORDS = None          # the library changed, so rebuild the word list
+
+
+def questions_for(doc: str, n: int = 4, model: str | None = None) -> list[dict]:
+    """Suggested questions written from a newly added document, one per passage, each with its page.
+    Returns [{"q": question, "page": N}], best effort (empty list if the model is unavailable)."""
+    import answer
+    s = answer.store()
+    rows = [(m["page"], t) for m, t in zip(s["metas"], s["texts"]) if m["doc"] == doc and len(t.split()) > 80]
+    if not rows:
+        return []
+    rows.sort(key=lambda r: r[0])
+    step = max(1, len(rows) // (n + 1))
+    picks = [rows[min(len(rows) - 1, step * (i + 1))] for i in range(n)]
+    out, seen = [], set()
+    for page, text in picks:
+        try:
+            q = _llm("Here is a passage from the document '" + doc + "':\n\n" + " ".join(text.split()[:260]) +
+                     "\n\nWrite ONE short, specific question (under 16 words) that a field team member might ask "
+                     "and that this passage answers. Reply with the question only.", model, num_predict=40)
+        except Exception:  # noqa: BLE001
+            break
+        q = q.strip().strip('"').splitlines()[0].strip() if q.strip() else ""
+        if q and not q.endswith("?"):
+            q += "?"
+        if 3 <= len(q.split()) <= 25 and q.lower() not in seen:
+            seen.add(q.lower())
+            out.append({"q": q, "page": page})
+    return out

@@ -21,11 +21,11 @@ st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
     "Day":   {"bg": "#dde4ec", "panel": "#f3f6f9", "card": "#ffffff", "text": "#15202e", "muted": "#4d5b6e",
-              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e4e9ef, #cfd9e4 45%, #dbe3ec 70%, #c9d4e0", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e6ebf1, #c9d5e3 40%, #dbe3ee 65%, #c3cfde", "b1": "rgba(130,160,205,.55)", "b2": "rgba(120,170,185,.45)", "b3": "rgba(170,180,210,.50)", "b4": "rgba(110,140,190,.45)", "bo": ".7", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
               "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
     "Night": {"bg": "#1d2633", "panel": "#212b39", "card": "#263242", "text": "#e8edf4", "muted": "#a3b0c2",
-              "accent": "#8fb8e8", "border": "#354358", "g": "#18202b, #233041 40%, #2c3b51 65%, #1c2531", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
+              "accent": "#8fb8e8", "border": "#354358", "g": "#141b25, #22304a 35%, #33465f 60%, #1a2433", "b1": "rgba(98,136,190,.55)", "b2": "rgba(72,128,150,.45)", "b3": "rgba(132,148,182,.40)", "b4": "rgba(58,86,140,.55)", "bo": ".75", "ok": "#4ade80", "warn": "#ff6b6b", "onacc": "#0b0f14",
               "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
               "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
     "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
@@ -90,7 +90,7 @@ section[data-testid=stSidebar] p, section[data-testid=stSidebar] span {{ font-si
 .card .body, .card .body * {{ font-weight:400 !important; }}
 .card h4 {{ font-size:{1.25*scale}rem !important; font-weight:700 !important; }}
 .stApp [data-testid=stCaptionContainer], .stApp small {{ color:var(--muted) !important; }}
-section[data-testid=stSidebar] {{ background:var(--panel); border-right:1px solid var(--border); }}
+section[data-testid=stSidebar] {{ background:color-mix(in srgb, var(--panel) 70%, transparent) !important; border-right:1px solid var(--border); }}
 header[data-testid=stHeader] {{ background:transparent; }}
 input, textarea, [data-baseweb=select] > div {{ background:var(--card) !important; color:var(--text) !important;
         border-radius:var(--r) !important; caret-color:var(--accent); font-size:{1.05*scale}rem !important; }}
@@ -285,19 +285,30 @@ iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; b
 .juris {{ background:var(--card) !important; border:1px solid var(--border) !important; border-left:3px solid var(--jurbd) !important; }}
 .juris h4, .juris p, .juris b, .juris * {{ color:var(--text) !important; }}
 .juris h4 .lu {{ color:var(--jurbd) !important; }}
-/* ---------- background: slow grey-blue gradient on its own compositor layer, so scrolling stays smooth ---------- */
-.stApp::before {{ content:""; position:fixed; inset:-25%; z-index:-1; pointer-events:none;
-        background:linear-gradient(135deg, {t.get('g', t['bg'] + ', ' + t['bg'])});
-        animation:drift 60s ease-in-out infinite alternate; will-change:transform; }}
-@keyframes drift {{ 0% {{ transform:translate3d(0,0,0) rotate(0deg) scale(1); }}
-        50% {{ transform:translate3d(-6%,4%,0) rotate(8deg) scale(1.08); }}
-        100% {{ transform:translate3d(5%,-5%,0) rotate(-6deg) scale(1.04); }} }}
+/* ---------- background: flowing grey-blue gradient. Transform-only animations on fixed layers keep scrolling smooth ---------- */
+.stApp::before {{ content:""; position:fixed; inset:-30%; z-index:-2; pointer-events:none;
+        background:linear-gradient(120deg, {t.get('g', t['bg'] + ', ' + t['bg'])});
+        animation:drift 24s ease-in-out infinite alternate; will-change:transform; }}
+.stApp::after {{ content:""; position:fixed; inset:-20%; z-index:-1; pointer-events:none; opacity:{t.get('bo', '.55')};
+        background:
+          radial-gradient(28% 34% at 22% 30%, {t.get('b1', 'rgba(96,130,180,.55)')}, transparent 70%),
+          radial-gradient(30% 36% at 78% 26%, {t.get('b2', 'rgba(70,110,140,.50)')}, transparent 70%),
+          radial-gradient(34% 40% at 60% 78%, {t.get('b3', 'rgba(120,140,170,.45)')}, transparent 70%),
+          radial-gradient(26% 30% at 18% 82%, {t.get('b4', 'rgba(60,90,130,.50)')}, transparent 70%);
+        animation:flow 18s ease-in-out infinite alternate; will-change:transform; }}
+@keyframes drift {{ 0% {{ transform:translate3d(-4%,-3%,0) rotate(-6deg) scale(1.05); }}
+        50% {{ transform:translate3d(5%,4%,0) rotate(10deg) scale(1.15); }}
+        100% {{ transform:translate3d(-3%,6%,0) rotate(-12deg) scale(1.08); }} }}
+@keyframes flow {{ 0% {{ transform:translate3d(-8%,-6%,0) rotate(0deg) scale(1); }}
+        33% {{ transform:translate3d(9%,-4%,0) rotate(25deg) scale(1.12); }}
+        66% {{ transform:translate3d(4%,9%,0) rotate(-20deg) scale(.95); }}
+        100% {{ transform:translate3d(-9%,5%,0) rotate(35deg) scale(1.1); }} }}
 [data-testid=stAppViewContainer], [data-testid=stMain], [data-testid=stHeader], .main {{ background:transparent !important; }}
 html, body, [data-testid=stMain], [data-testid=stAppViewContainer], [data-testid=stMainBlockContainer], .st-key-inspector > div {{
         scroll-behavior:smooth; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; }}
 [data-testid=stBottom] > div {{ background:linear-gradient(to top, color-mix(in srgb, var(--bg) 92%, transparent) 55%, transparent) !important; }}
 .topbar, .hero, .st-key-inspector, [data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) {{
-        background:color-mix(in srgb, var(--panel) 88%, transparent) !important; }}
+        background:color-mix(in srgb, var(--panel) 72%, transparent) !important; }}
 .card {{ box-shadow:0 1px 2px rgba(0,0,0,.10); }}
 .tstep, .card {{ animation-duration:.2s !important; }}
 .led {{ animation:none !important; }}
@@ -328,6 +339,21 @@ def online() -> bool:
         return False
 
 
+def upload_pdfs(ups) -> None:
+    """Saves and indexes uploaded PDFs right away; the chat then offers questions written from each one."""
+    for u in ups:
+        with st.spinner(f"Reading and indexing {u.name}…"):
+            try:
+                path, msg = fb.add_pdf(u.name, u.getvalue())
+                SS.setdefault("notices", []).append(msg)
+                if "passages indexed" in msg:
+                    SS.setdefault("new_docs", []).append(fb._label(os.path.basename(path)))
+            except Exception as e:  # noqa: BLE001
+                SS.setdefault("notices", []).append(f"Could not add {u.name}: {e}")
+    SS.up_n = SS.get("up_n", 0) + 1
+    st.rerun()
+
+
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown(f"<div style='font-size:1.25rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 24)} Fieldbook</div>"
@@ -355,15 +381,7 @@ with st.sidebar:
         ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
                                key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
         if ups:
-            for u in ups:
-                with st.spinner(f"Reading and indexing {u.name}…"):
-                    try:
-                        _, msg = fb.add_pdf(u.name, u.getvalue())
-                        SS.setdefault("notices", []).append(msg)
-                    except Exception as e:  # noqa: BLE001
-                        SS.setdefault("notices", []).append(f"Could not add {u.name}: {e}")
-            SS.up_n = SS.get("up_n", 0) + 1
-            st.rerun()
+            upload_pdfs(ups)
         if st.button("Check the library folder now", width="stretch"):
             with st.spinner("Looking for new PDFs…"):
                 ok, out = fb.reindex()
@@ -398,10 +416,23 @@ if not fb.fake_mode() and time.time() - SS.get("last_sync", 0) > 20:
         for label, n in fb.sync_library():
             SS.setdefault("notices", []).append(
                 f"New document indexed: {label} ({n} passages)." if n else f"{label} has no text layer, so it cannot be searched.")
+            if n:
+                SS.setdefault("new_docs", []).append(label)
     except Exception as e:  # noqa: BLE001
         SS.setdefault("notices", []).append(f"Could not index new PDFs: {e}")
 for note in SS.pop("notices", []):
     st.toast(note)
+for label in SS.pop("new_docs", []):      # a PDF just arrived: offer questions written from it
+    with st.spinner(f"Reading {label} and writing questions it can answer…"):
+        try:
+            qs = agent.questions_for(label, model=model)
+        except Exception:  # noqa: BLE001
+            qs = []
+    n = sum(1 for d in fb.loaded_docs() if d["label"] == label)
+    SS.chat.append({"role": "assistant", "res": {"kind": "chat", "suggest": qs, "doc": label,
+        "text": (f"**{label}** is now in the library and searchable. "
+                 + ("Here are questions it can answer, each from the page shown. Tap one, or ask your own:"
+                    if qs else "Ask me anything about it."))}})
 
 if DEMO:  # slider only in demo runs: $env:FIELDBOOK_DEMO="1"
     with st.sidebar:
@@ -539,7 +570,8 @@ def show_answer(res: dict, t: int) -> None:
         if res.get("suggest"):
             cols = st.columns(2)
             for i, q in enumerate(res["suggest"]):
-                cols[i % 2].button(q, key=f"sg{t}_{i}", width="stretch", on_click=ask_now, args=(q,))
+                text, label = (q["q"], f"{q['q']}  ·  p.{q['page']}") if isinstance(q, dict) else (q, q)
+                cols[i % 2].button(label, key=f"sg{t}_{i}", width="stretch", on_click=ask_now, args=(text,))
         return
     r = res["r"]
     for n in res.get("notes", []):
@@ -745,6 +777,13 @@ with left:
                 show_answer(turn["res"], t)
     tail = st.container()
 
+    with st.expander("Upload a PDF to the library"):
+        st.caption("It's indexed in seconds, and I'll suggest questions it can answer. "
+                   "PDFs copied into the library folder are picked up by themselves too.")
+        ups2 = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
+                                key=f"upm{SS.get('up_n', 0)}", label_visibility="collapsed")
+        if ups2:
+            upload_pdfs(ups2)
     with st.expander("Speak instead of typing (offline)"):
         st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}",
                        on_change=heard)

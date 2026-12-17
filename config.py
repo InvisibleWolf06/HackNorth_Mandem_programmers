@@ -17,6 +17,7 @@ COLLECTION = _env("COLLECTION", "fieldbook")
 # Models (pulled once with `ollama pull ...`)
 LLM_MODEL = "qwen2.5:3b"                # best fit for the RTX 3050
 FALLBACK_MODEL = "qwen2.5:3b"           # used if the chosen model is not pulled (e.g. llama3.2:3b)
+TRANSLATE_MODEL = _env("TRANSLATE_MODEL", "gemma3:4b")   # multilingual model for Hindi / Tamil / Telugu answers
 EMBED_MODEL = "nomic-embed-text"
 NUM_CTX = 4096
 TEMPERATURE = 0.0

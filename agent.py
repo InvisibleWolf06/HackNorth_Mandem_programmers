@@ -29,8 +29,19 @@ LIBRARY = re.compile(r"\b(what|which) (documents|docs|pdfs|files|sources|books)\
 FOLLOW = re.compile(r"^\s*(and|also|what about|how about|and what about|what if|why|how so|in that case|"
                     r"same for|is that|does that|can i also|then)\b", re.I)
 PRONOUN = re.compile(r"\b(it|that|this|those|these|there|them|they)\b", re.I)
-SCRIPTS = {"Hindi": r"[ऀ-ॿ]", "Tamil": r"[஀-௿]", "Norwegian": r"[æøåÆØÅ]"}
-EXPERIMENTAL = {"Tamil", "Hindi"}  # a 3B model translates these poorly: read them, but answer in English
+SCRIPTS = {"Hindi": r"[ऀ-ॿ]", "Tamil": r"[஀-௿]", "Telugu": r"[ఀ-౿]", "Norwegian": r"[æøåÆØÅ]"}
+
+
+def _translator() -> str | None:
+    """A multilingual local model for Hindi / Tamil / Telugu, if one is installed (see config.TRANSLATE_MODEL)."""
+    import config
+    want = getattr(config, "TRANSLATE_MODEL", None)
+    return want if want and want in fb.MODELS_ALL else None
+
+
+TRANSLATOR = _translator()
+# Without a multilingual model the 3B chat model's Indian-language output is unreadable: read, but answer in English.
+EXPERIMENTAL = set() if TRANSLATOR else {"Tamil", "Hindi", "Telugu"}
 
 EXAMPLES = [
     "Can I take rock samples home from Svalbard and from Antarctica?",
@@ -84,7 +95,8 @@ def _llm(prompt: str, model: str | None, **opts) -> str:
 
 
 def to_english(text: str, lang: str, model: str | None) -> str:
-    return _llm(f"Translate this {lang} question into English. Reply with the English question only.\n\n{text}", model)
+    return _llm(f"Translate this {lang} question into English. Reply with the English question only.\n\n{text}",
+                TRANSLATOR or model)
 
 
 def looping(text: str) -> bool:
@@ -102,9 +114,10 @@ def from_english(text: str, lang: str, model: str | None) -> str:
         tags.append(m.group(0))
         return f"[{len(tags)}]"
     plain = re.sub(r"\[[^\[\]]+?, p\.\d+\]", hold, text)
-    out = _llm(f"Translate into {lang}. Keep the markers [1], [2] and so on exactly where they are. "
-               f"Reply with the translation only.\n\n{plain}", model,
-               repeat_penalty=1.3, num_predict=min(900, 4 * len(plain.split()) + 60))
+    out = _llm(f"Translate this answer into natural, simple {lang} for a field team. Keep the markers [1], [2] and so on "
+               f"exactly where they are, and keep names of documents, treaties and numbers as they are. "
+               f"Reply with the translation only.\n\n{plain}", TRANSLATOR or model,
+               repeat_penalty=1.15, num_predict=min(1800, 12 * len(plain.split()) + 100))
     if looping(out):
         raise ValueError("translation went into a loop")
     return re.sub(r"\[(\d+)\]", lambda m: tags[int(m.group(1)) - 1] if 0 < int(m.group(1)) <= len(tags) else "", out)

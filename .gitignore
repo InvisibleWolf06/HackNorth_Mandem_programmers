@@ -2,3 +2,5 @@ index/
 .venv/
 voices/
 __pycache__/
+library/_previous/
+library/_removed/

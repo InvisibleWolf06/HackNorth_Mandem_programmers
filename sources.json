@@ -1,0 +1,18 @@
+{
+  "note": "Source links Fieldbook checks when the laptop is online (python sourcesync.py). Add a url to any entry to have it kept up to date.",
+  "sources": [
+    {"file": "antarctic_treaty_1959.pdf", "url": "https://media.nti.org/documents/antarctic_treaty.pdf"},
+    {"file": "madrid_protocol_1991.pdf", "url": "https://cil.nus.edu.sg/wp-content/uploads/2019/02/1991-PROTOCOL-ON-ENVIRONMENTAL-PROTECTION-TO-THE-ANTARCTIC-TREATY-1.pdf"},
+    {"file": "svalbard_environmental_protection_act.pdf", "url": "https://www.sysselmesteren.no/contentassets/45f24e88de42498387da557becffa26f/en-svalbard-environmental-protection-act.pdf"},
+    {"file": "polar_expeditions_manual.pdf", "url": "https://www.rgs.org/media/zqnddrcd/polarexpeditionsmanual.pdf"},
+    {"file": "honda_eu2200i_manual.pdf", "url": "https://cdn.powerequipment.honda.com/pe/pdf/manuals/00X31Z446020.pdf"},
+    {"file": "svalbard_treaty_1920.pdf", "url": null},
+    {"file": "unis_safety_instruction_2018.pdf", "url": null},
+    {"file": "aarhus_arctic_fieldwork_guide.pdf", "url": null},
+    {"file": "usap_peninsula_field_manual_2026.pdf", "url": null},
+    {"file": "antarctic_visitor_guidelines.pdf", "url": null},
+    {"file": "atcm_visitor_guidelines_2011.pdf", "url": null},
+    {"file": "unis_polar_bear_safety_2023.pdf", "url": null},
+    {"file": "svalbard_firearms_guidelines.pdf", "url": null}
+  ]
+}

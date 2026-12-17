@@ -63,6 +63,7 @@ def _installed_models() -> list[str]:
 
 
 MODELS = _installed_models()
+MODELS_ALL = set(MODELS)
 
 
 def _label(name: str) -> str:

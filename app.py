@@ -21,7 +21,7 @@ st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
     "Day":   {"bg": "#dde4ec", "panel": "#f3f6f9", "card": "#ffffff", "text": "#15202e", "muted": "#4d5b6e",
-              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e6ebf1, #c9d5e3 40%, #dbe3ee 65%, #c3cfde", "b1": "rgba(130,160,205,.55)", "b2": "rgba(120,170,185,.45)", "b3": "rgba(170,180,210,.50)", "b4": "rgba(110,140,190,.45)", "bo": ".7", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
+              "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e6ebf1, #c9d5e3 40%, #dbe3ee 65%, #c3cfde", "b1": "rgba(130,160,205,.55)", "b2": "rgba(120,170,185,.45)", "b3": "rgba(170,180,210,.50)", "b4": "rgba(110,140,190,.45)", "bo": ".7", "sig": "#d9531e", "ice": "#1d5fa8", "topo": "rgba(40,70,110,.08)", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
               "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
     "Night": {"bg": "#1d2633", "panel": "#212b39", "card": "#263242", "text": "#e8edf4", "muted": "#a3b0c2",
@@ -312,6 +312,72 @@ html, body, [data-testid=stMain], [data-testid=stAppViewContainer], [data-testid
 .card {{ box-shadow:0 1px 2px rgba(0,0,0,.10); }}
 .tstep, .card {{ animation-duration:.2s !important; }}
 .led {{ animation:none !important; }}
+/* ================= FIELDBOOK identity: expedition instrument panel ================= */
+:root {{ --sig:{t.get('sig', '#ff7a3d')}; --ice:{t.get('ice', '#8fd3ff')}; --mono:ui-monospace, 'Cascadia Mono', Consolas, monospace; }}
+.stApp::after {{ background:
+          repeating-radial-gradient(circle at 28% 38%, transparent 0 34px, {t.get('topo', 'rgba(170,200,235,.07)')} 34px 35px),
+          repeating-radial-gradient(circle at 76% 72%, transparent 0 46px, {t.get('topo', 'rgba(170,200,235,.07)')} 46px 47px),
+          radial-gradient(30% 36% at 78% 26%, {t.get('b2', 'rgba(70,110,140,.50)')}, transparent 70%),
+          radial-gradient(34% 40% at 30% 80%, {t.get('b1', 'rgba(96,130,180,.55)')}, transparent 70%) !important; }}
+/* top bar: masthead + gauges */
+.topbar {{ border:0 !important; border-top:3px solid var(--sig) !important; border-radius:4px !important; padding:.75rem 1.1rem !important;
+        box-shadow:0 18px 40px -30px rgba(0,0,0,.8); }}
+.topbar .brand .mark {{ width:42px; height:42px; display:grid; place-items:center; background:var(--sig); color:#111 !important;
+        border-radius:3px; }}
+.topbar .brand .mark svg {{ color:#111 !important; }}
+.topbar .brand b {{ font-size:1.35rem !important; letter-spacing:.18em !important; font-weight:700 !important; }}
+.topbar .brand small {{ font-family:var(--mono) !important; font-size:.72rem !important; letter-spacing:.04em; }}
+.gauges {{ display:flex; gap:0; flex-wrap:wrap; }}
+.gauge {{ padding:.15rem .95rem; border-left:1px solid var(--border); min-width:5.5rem; }}
+.gauge small {{ display:block; font-family:var(--mono) !important; font-size:.62rem !important; letter-spacing:.14em;
+        text-transform:uppercase; color:var(--muted) !important; }}
+.gauge b {{ display:flex; gap:.4rem; align-items:center; font-family:var(--mono) !important; font-size:.86rem !important;
+        font-weight:600 !important; color:var(--text); white-space:nowrap; }}
+.gauge.ok b {{ color:var(--ok) !important; }} .gauge.off b, .gauge.bad b {{ color:var(--warn) !important; }}
+/* hero: field-journal masthead */
+.hero {{ border:0 !important; border-left:4px solid var(--sig) !important; border-radius:4px !important; padding:1.8rem 2rem !important; }}
+.hero .kicker {{ font-family:var(--mono) !important; font-size:.72rem; letter-spacing:.16em; text-transform:uppercase; color:var(--sig) !important; margin-bottom:.6rem; }}
+.hero h2 {{ font-size:2.6rem !important; line-height:1.05 !important; letter-spacing:-.035em !important; margin-bottom:.8rem !important; }}
+.hero h2 {{ color:var(--text) !important; }}
+.hero h2 span {{ color:var(--ice) !important; }}
+.stButton button p {{ text-align:left !important; width:100%; }}
+.stButton button div {{ justify-content:flex-start !important; }}
+.hero p {{ font-size:1rem !important; }}
+.caps span {{ border-radius:3px !important; font-family:var(--mono) !important; font-size:.74rem !important; letter-spacing:.02em;
+        background:transparent !important; }}
+.caps em {{ font-style:normal; color:var(--sig) !important; margin-right:.45rem; font-weight:700; }}
+.section-label, .srch {{ font-family:var(--mono) !important; font-size:.7rem !important; letter-spacing:.16em; text-transform:uppercase;
+        color:var(--muted) !important; margin:.9rem 0 .45rem; }}
+/* example tiles */
+.stButton button {{ border-radius:4px !important; text-align:left; justify-content:flex-start;
+        background:color-mix(in srgb, var(--card) 80%, transparent) !important; border:1px solid var(--border) !important;
+        border-left:3px solid var(--border) !important; transition:border-color .15s, background .15s !important; }}
+.stButton button:hover {{ border-left-color:var(--sig) !important; background:var(--card) !important; }}
+.stButton button:hover p {{ color:var(--text) !important; }}
+.stButton button[kind=primary], .stButton button[data-testid=stBaseButton-primary] {{ border-left-color:var(--sig) !important;
+        background:color-mix(in srgb, var(--sig) 16%, var(--card)) !important; }}
+.stButton button[kind=primary] p, .stButton button[data-testid=stBaseButton-primary] p {{ color:var(--text) !important; }}
+/* chat as a field log, no avatars or bubbles */
+[data-testid=stChatMessageAvatarUser], [data-testid=stChatMessageAvatarAssistant], [data-testid=stChatMessageAvatarCustom] {{ display:none !important; }}
+[data-testid=stChatMessage] {{ padding:.2rem 0 !important; background:transparent !important; border:0 !important; gap:0 !important; }}
+[data-testid=stChatMessage]:has([data-testid=stChatMessageAvatarUser]) {{ background:transparent !important; border:0 !important;
+        margin-top:1.3rem; }}
+.qlog small {{ display:block; font-family:var(--mono) !important; font-size:.7rem; letter-spacing:.14em; color:var(--sig) !important; }}
+.qlog b {{ display:block; font-size:1.3rem !important; font-weight:700 !important; letter-spacing:-.015em; line-height:1.3; }}
+.card {{ border-radius:4px !important; }}
+.card.answer {{ border:0 !important; border-left:3px solid var(--ice) !important; background:color-mix(in srgb, var(--card) 90%, transparent) !important; }}
+.card.answer .body {{ font-size:1.05rem !important; }}
+sup.cite {{ background:transparent !important; color:var(--sig) !important; border:1px solid var(--sig); border-radius:2px !important;
+        font-family:var(--mono) !important; padding:0 .28em !important; margin-left:.15em; }}
+.pill {{ border-radius:2px !important; font-family:var(--mono) !important; font-size:.7rem !important; letter-spacing:.04em; }}
+/* agent log */
+.st-key-inspector {{ border-radius:4px !important; border-top:3px solid var(--ice) !important; }}
+.insp-h {{ font-family:var(--mono) !important; letter-spacing:.18em !important; color:var(--ice) !important; }}
+.tdot {{ border-radius:3px !important; font-family:var(--mono) !important; font-size:.7rem !important; font-weight:700; }}
+.tstep:not(:last-child)::before {{ left:13px; }}
+.thead b {{ text-transform:uppercase; font-size:.78rem !important; letter-spacing:.08em; }}
+[data-testid=stChatInput] {{ border-radius:4px !important; border-top:2px solid var(--sig) !important; }}
+section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -333,7 +399,7 @@ if (!P.__fbHold) { P.__fbHold = true;
 @st.cache_data(ttl=15)
 def online() -> bool:
     try:
-        socket.create_connection(("1.1.1.1", 53), timeout=0.6).close()
+        socket.create_connection(("1.1.1.1", 53), timeout=1.5).close()
         return True
     except OSError:
         return False
@@ -382,6 +448,9 @@ with st.sidebar:
                                key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
         if ups:
             upload_pdfs(ups)
+        if st.button("Check source links for updates", width="stretch",
+                     help="Needs a connection. Downloads any PDF whose source has changed and re-indexes it."):
+            SS.force_sync = True
         if st.button("Check the library folder now", width="stretch"):
             with st.spinner("Looking for new PDFs…"):
                 ok, out = fb.reindex()
@@ -541,9 +610,9 @@ def agent_steps(res: dict) -> list[tuple]:
 
 def trace_html(steps: list[tuple]) -> str:
     rows = []
-    for ic, title, detail, secs, state in steps:
+    for n_, (ic, title, detail, secs, state) in enumerate(steps, 1):
         took = f"<span class='ms'>{secs:.2f} s</span>" if secs else ""
-        rows.append(f"<div class='tstep {state}'><span class='tdot'>{icon(ic, 15)}</span>"
+        rows.append(f"<div class='tstep {state}'><span class='tdot'>{n_:02d}</span>"
                     f"<div class='tbody'><div class='thead'><b>{title}</b>{took}</div><p>{detail}</p></div></div>")
     return "<div class='trace'>" + "".join(rows) + "</div>"
 
@@ -620,10 +689,20 @@ def show_answer(res: dict, t: int) -> None:
                          f"<p><b>{html.escape(h['doc'])}, p.{h['page']}</b></p>"
                          f"<p>{html.escape(h['text'][:300])}…</p></div>", unsafe_allow_html=True)
 
-    st.markdown(f"<div class='card answer'><div class='body'>{body}</div></div>", unsafe_allow_html=True)
-    if res.get("translated"):
-        st.markdown(f"<div class='card'><h4>{icon('sparkles', 18)} In {res['lang']}</h4>"
-                    f"<div class='body'>{html.escape(res['translated'])}</div></div>", unsafe_allow_html=True)
+    if res.get("translated"):      # answer in the question's language; same numbered sources as the English
+        def num(m):
+            key = (m.group(1).strip(), int(m.group(2)))
+            for i_, s_ in enumerate(srcs, 1):
+                if (s_["doc"], s_["page"]) == key:
+                    return f"<sup class='cite'>{i_}</sup>"
+            return ""
+        tb = fb.CITE_RE.sub(num, html.escape(res["translated"].replace(fb.SAFETY_LINE, "").strip())).replace("\n", "<br>")
+        st.markdown(f"<div class='card answer'><h4>{icon('message-square', 16)} {res['lang']}</h4>"
+                    f"<div class='body'>{tb}</div></div>", unsafe_allow_html=True)
+        with st.expander("English original (what the citations were checked against)"):
+            st.markdown(f"<div class='body'>{body}</div>", unsafe_allow_html=True)
+    else:
+        st.markdown(f"<div class='card answer'><div class='body'>{body}</div></div>", unsafe_allow_html=True)
 
     st.markdown(f"<div class='srch'>{icon('book-open', 14)} Sources · open one to see the highlighted page</div>",
                 unsafe_allow_html=True)
@@ -649,7 +728,7 @@ def show_inspector() -> None:
     """Right panel: the agent's steps for the selected answer, then the cited page itself."""
     answers = [t for t, x in enumerate(SS.chat) if x["role"] == "assistant" and x["res"]["kind"] == "answer"]
     if not answers:
-        st.markdown(f"<div class='insp-h'>{icon('list-checks', 16)} How the agent works</div>", unsafe_allow_html=True)
+        st.markdown(f"<div class='insp-h'>Agent pipeline</div>", unsafe_allow_html=True)
         st.markdown(trace_html([
             ("message-square", "Understand", "Fixes typos, reads Hindi and Tamil, and rewrites follow-ups into full questions.", None, "ok"),
             ("search", "Retrieve", f"Finds the closest passages in {len(fb.loaded_docs())} documents with a local embedding model.", None, "ok"),
@@ -665,7 +744,7 @@ def show_inspector() -> None:
     res = SS.chat[t]["res"]
     r = res["r"]
     q = SS.chat[t - 1]["text"] if t > 0 else ""
-    st.markdown(f"<div class='insp-h'>{icon('list-checks', 16)} Agent run</div>"
+    st.markdown(f"<div class='insp-h'>Agent log</div>"
                 f"<div class='insp-q'>{html.escape(q[:140])}</div>", unsafe_allow_html=True)
     st.markdown(trace_html(agent_steps(res)), unsafe_allow_html=True)
 
@@ -730,16 +809,45 @@ def heard() -> None:
 S_ = status_now()
 proc = {"idle": "ready", "GPU": "GPU", "CPU": "CPU", "GPU + CPU": "GPU + CPU"}.get(S_["processor"], S_["processor"])
 live = "on" if S_["ollama"] else "off"
-net = (f"<span class='chip'>{icon('wifi-off', 13)} Works offline</span>" if online()
-       else f"<span class='chip ok'>{icon('wifi-off', 13)} Offline now</span>")
+import sourcesync  # noqa: E402
+
+is_online = online()
+if is_online and not fb.fake_mode() and (SS.pop("force_sync", False) or sourcesync.due()):
+    with st.status("Connection found: checking the source links for updated PDFs…", expanded=False) as box:
+        try:
+            res_ = sourcesync.check(force=True, on_step=lambda t_: box.update(label=t_))
+            changed_ = res_["updated"] + res_["added"]
+            box.update(label=(f"Synced: {len(changed_)} document(s) updated and re-indexed" if changed_
+                              else f"Sources checked: all {res_['checked']} linked documents are up to date"),
+                       state="complete")
+            for f_ in res_["updated"]:
+                SS.setdefault("notices", []).append(f"Updated from its source: {fb._label(f_)} (old copy kept in library/_previous).")
+            for f_ in res_["added"]:
+                SS.setdefault("new_docs", []).append(fb._label(f_))
+            for f_, why in res_["failed"]:
+                SS.setdefault("notices", []).append(f"Couldn't check {f_}: {why}")
+        except Exception as e:  # noqa: BLE001
+            box.update(label=f"Sync failed, still using the local copies: {e}", state="error")
+    status_now.clear()
+checked_ = sourcesync.state().get("checked_at")
+when_ = time.strftime("%H:%M", time.localtime(checked_)) if checked_ else "never"
+def gauge(label: str, value: str, cls: str = "", title: str = "") -> str:
+    return f"<div class='gauge {cls}' title='{html.escape(title)}'><small>{label}</small><b>{value}</b></div>"
+
+
 st.markdown(
-    f"<div class='topbar'><div class='brand'>{icon('compass', 22)}<div><b>Fieldbook Agent</b>"
-    f"<small>Private research agent for polar field teams</small></div></div>"
-    f"<div class='chips'><span class='chip {live}'><i class='led'></i>{html.escape(S_['model'])} · {proc}</span>"
-    f"<span class='chip'>{icon('database', 13)} {len(fb.loaded_docs())} docs · {S_['passages']} passages</span>"
-    f"<span class='chip'>{icon('lock', 13)} Data stays on this laptop</span>{net}"
-    + ("<span class='chip bad'>Test mode</span>" if fb.fake_mode() else "") + "</div></div>",
-    unsafe_allow_html=True)
+    f"<div class='topbar'><div class='brand'><div class='mark'>{icon('compass', 26)}</div><div>"
+    f"<b>FIELDBOOK</b><small>Polar field librarian · runs on this laptop</small></div></div>"
+    f"<div class='gauges'>"
+    + gauge("Model", f"<i class='led'></i>{html.escape(S_['model'])}", live)
+    + gauge("Compute", proc)
+    + gauge("Library", f"{len(fb.loaded_docs())} docs · {S_['passages']}")
+    + gauge("Link", "ONLINE" if is_online else "OFFLINE", "ok" if is_online else "",
+            f"Sources last checked {when_}. Answers always come from the local copies.")
+    + gauge("Last sync", when_)
+    + gauge("Data", "LOCAL ONLY")
+    + ("<div class='gauge bad'><small>Mode</small><b>TEST</b></div>" if fb.fake_mode() else "")
+    + "</div></div>", unsafe_allow_html=True)
 if not S_["ollama"] and not fb.fake_mode():
     st.error("The local model isn't running. Start the **Ollama** app, then ask again.")
 
@@ -757,21 +865,23 @@ with left:
             st.rerun()
     else:
         st.markdown(
-            f"<div class='hero'><h2>What do you need to know in the field?</h2>"
-            f"<p>I answer only from the {len(fb.loaded_docs())} PDFs on this laptop, cite the page for every sentence, "
-            f"and say <i>Not in the library</i> instead of guessing. Nothing goes to the internet.</p>"
-            f"<div class='caps'><span>{icon('list-checks', 13)} Cites every sentence</span>"
-            f"<span>{icon('shield-check', 13)} Refuses when unsure</span>"
-            f"<span>{icon('message-square', 13)} Follow-ups and typos</span>"
-            f"<span>{icon('scale', 13)} Svalbard vs Antarctica</span>"
-            f"<span>{icon('sparkles', 13)} Voice in and out</span></div></div>", unsafe_allow_html=True)
-        st.caption("Try one:")
+            f"<div class='hero'><div class='kicker'>Field log · {time.strftime('%d %b %Y').upper()} · 13 sources on board</div>"
+            f"<h2>Ask the rulebook,<br><span>not the internet.</span></h2>"
+            f"<p>Treaties, Svalbard law, field-safety manuals and the generator manual, searched on this laptop. "
+            f"Every sentence comes with its page. If the library doesn't say it, Fieldbook says <b>Not in the library</b>.</p>"
+            f"<div class='caps'><span><em>01</em>Page-cited answers</span><span><em>02</em>Refuses when unsure</span>"
+            f"<span><em>03</em>Svalbard ≠ Antarctica</span><span><em>04</em>हिन्दी · தமிழ் · తెలుగు</span>"
+            f"<span><em>05</em>Voice in, voice out</span></div></div>", unsafe_allow_html=True)
+        st.markdown("<div class='section-label'>Start with a field question</div>", unsafe_allow_html=True)
         show_examples("ex")
 
+    qn = 0
     for t, turn in enumerate(SS.chat):
         if turn["role"] == "user":
+            qn += 1
             with st.chat_message("user"):
-                st.markdown(html.escape(turn["text"]))
+                st.markdown(f"<div class='qlog'><small>Q-{qn:02d} · {turn.get('at', '')}</small>"
+                            f"<b>{html.escape(turn['text'])}</b></div>", unsafe_allow_html=True)
         else:
             with st.chat_message("assistant"):
                 show_answer(turn["res"], t)
@@ -793,10 +903,11 @@ typed = st.chat_input("Ask the agent about polar rules, permits, safety or the g
 question = SS.pop("pending", None) or typed
 if question is not None:
     history = [x for x in SS.chat]
-    SS.chat.append({"role": "user", "text": question})
+    SS.chat.append({"role": "user", "text": question, "at": time.strftime("%H:%M")})
     with tail:
         with st.chat_message("user"):
-            st.markdown(html.escape(question))
+            st.markdown(f"<div class='qlog'><small>NEW · {time.strftime('%H:%M')}</small>"
+                        f"<b>{html.escape(question)}</b></div>", unsafe_allow_html=True)
         with st.chat_message("assistant"):
             box = st.status("Reading your question…", expanded=True)
 

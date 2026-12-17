@@ -574,11 +574,29 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  ".greet h1 { font-size:clamp(1.35rem, 2.1vw, 2.3rem) !important; white-space:normal; }"
  ".greet h3 { font-size:clamp(1.1rem, 1.7vw, 2rem) !important; }"
  ".greet { padding:1.6rem .5rem .6rem !important; } .orb { transform:scale(.85); margin-bottom:.6rem !important; }"
- "[data-testid=stMainBlockContainer] { padding-bottom:9rem !important; }"
  ".stApp:has(section[data-testid=stSidebar][data-collapsed=false]) [data-testid=stColumn]:has(.st-key-rail) { display:none !important; }"
  "@media (max-width:1150px) { [data-testid=stColumn]:has(.st-key-rail) { display:none !important; } }"
 
  "[data-testid=stBottomBlockContainer] { max-width:880px !important; margin:0 auto !important; }"
+ "html, body, [data-testid=stAppViewContainer], [data-testid=stMain] { overflow:hidden !important; height:100vh; }"
+ "[data-testid=stMainBlockContainer] { margin:.7rem 1.2rem 0 !important; padding-top:.8rem !important; padding-bottom:0 !important;"
+ " height:calc(100vh - 118px) !important; overflow:hidden !important; }"
+ ".st-key-convo { height:calc(100vh - 372px) !important; min-height:260px !important; flex:none !important; max-height:none !important;"
+ " overflow-y:auto !important; overflow-x:hidden; scroll-behavior:smooth; overscroll-behavior:contain;"
+ " padding:0 .6rem 2.4rem .2rem; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.18) transparent;"
+ " -webkit-mask-image:linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 26px), transparent 100%);"
+ " mask-image:linear-gradient(180deg, transparent 0, #000 18px, #000 calc(100% - 26px), transparent 100%); }"
+ ".st-key-convo::-webkit-scrollbar { width:7px; } .st-key-convo::-webkit-scrollbar-thumb { background:rgba(255,255,255,.16); border-radius:9px; }"
+ "div:has(> .st-key-inspector), div:has(> .st-key-convo) { height:auto !important; min-height:0 !important; }"
+ ".st-key-inspector { flex:none !important; height:calc(100vh - 262px) !important; min-height:300px !important; max-height:none !important; overflow-y:auto !important; scroll-behavior:smooth; }"
+ ".st-key-rail { height:calc(100vh - 262px); overflow-y:auto; scrollbar-width:none; }"
+ ".st-key-tools { gap:.5rem !important; justify-content:center; padding-top:.35rem; }"
+ ".st-key-tools [data-testid=stPopover] button { border-radius:999px !important; background:rgba(255,255,255,.05) !important;"
+ " border:1px solid rgba(255,255,255,.12) !important; padding:.25rem .9rem !important; min-height:0 !important; }"
+ ".st-key-tools [data-testid=stPopover] button p { font-size:.8rem !important; }"
+ "[data-testid=stAppScrollToBottomContainer] { overflow:hidden !important; }"
+ "[data-testid=stBottom] { height:84px; } [data-testid=stBottom] > div { padding-top:.6rem !important; }"
+ "[data-testid=stChatMessage] { animation:fadein .35s ease both; }"
  "[data-testid=stBottom] > div { background:linear-gradient(180deg, transparent, " + t['bg'] + " 38%) !important; padding-top:1.6rem; }"
  ".greet { padding-top:.8rem !important; } .greet h3 { margin-bottom:.5rem !important; }"
 ) if t.get('nebula') else ""}
@@ -1181,7 +1199,7 @@ with rail:
         st.caption(f"{len(fb.loaded_docs())} documents" + (f" · now reading **{SS.focus}**" if SS.get("focus") else ""))
 
 with right:
-    with st.container(key="inspector", border=True, height=720):
+    with st.container(key="inspector", border=True):
         show_document()
 
 with left:
@@ -1189,12 +1207,9 @@ with left:
   with tab_log:
     show_trace()
   with tab_chat:
-      if SS.chat:
-          c1, c2 = st.columns([5, 1])
-          if c2.button("New chat", width="stretch"):
-              SS.chat, SS.insp = [], None
-              st.rerun()
-      else:
+    convo = st.container(key="convo", border=False)
+    with convo:
+      if not SS.chat:
           hr_ = time.localtime().tm_hour
           part = "morning" if 5 <= hr_ < 12 else ("afternoon" if hr_ < 17 else "evening")
           st.markdown(
@@ -1226,17 +1241,68 @@ with left:
               with st.chat_message("assistant"):
                   show_answer(turn["res"], t)
       tail = st.container()
+      if SS.pop("open_upload", False):
+          with st.container(key="upinline"):
+              st.caption("Add a PDF, code (.c, .h, .py, .js…) or text file (.txt, .md). It's indexed in seconds.")
+              ups3 = st.file_uploader("PDF, code or text files", type=fb.UPLOAD_TYPES, accept_multiple_files=True,
+                                      key=f"upi{SS.get('up_n', 0)}", label_visibility="collapsed")
+              if ups3:
+                  upload_pdfs(ups3)
+      st.markdown("<div id='convo-end'></div>", unsafe_allow_html=True)
 
-      with st.expander("Upload a PDF, code or text file", expanded=SS.pop("open_upload", False)):
-          st.caption("PDFs, code (.c, .h, .cpp, .py, .js, .java…) and text (.txt, .md, .csv). It's indexed in seconds; "
-                     "then ask *summarise this file*, *explain this code*, or anything about it.")
-          ups2 = st.file_uploader("PDF, code or text files", type=fb.UPLOAD_TYPES, accept_multiple_files=True,
-                                  key=f"upm{SS.get('up_n', 0)}", label_visibility="collapsed")
-          if ups2:
-              upload_pdfs(ups2)
-      with st.expander("Speak instead of typing (offline)"):
-          st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}",
-                         on_change=heard)
+    with st.container(key="tools", horizontal=True):
+        with st.popover("📎 Upload a file", width="content"):
+            st.caption("PDFs, code (.c, .h, .cpp, .py, .js, .java…) and text (.txt, .md, .csv). It's indexed in seconds; "
+                       "then ask *summarise this file*, *explain this code*, or anything about it.")
+            ups2 = st.file_uploader("PDF, code or text files", type=fb.UPLOAD_TYPES, accept_multiple_files=True,
+                                    key=f"upm{SS.get('up_n', 0)}", label_visibility="collapsed")
+            if ups2:
+                upload_pdfs(ups2)
+        with st.popover("🎙️ Speak (offline)", width="content"):
+            st.audio_input("Tap the mic, ask your question, then tap stop", key=f"mic{SS.get('mic_n', 0)}",
+                           on_change=heard)
+
+# Keep the newest message in view: scroll the conversation pane to the bottom whenever it grows,
+# unless the reader has scrolled up to read something older.
+import streamlit.components.v1 as _components  # noqa: E402
+_components.html("""<script>
+(function(){
+  const P = window.parent; const D = P.document;
+  function pane(){ return D.querySelector('.st-key-convo'); }
+  function page(){ return D.querySelector('[data-testid=stAppScrollToBottomContainer]'); }
+  if (P.__fbScroll) { P.__fbScroll(); return; }
+  let pinned = true, auto = 0, lastQ = 0, lastH = 0;
+  function go(p, top){ auto = Date.now(); p.scrollTo({top: top, behavior:'smooth'}); }
+  function latest(){
+    const p = pane(); if(!p) return;
+    const pg = page(); if (pg && pg.scrollTop) pg.scrollTop = 0;        // the window itself never scrolls
+    const qs = p.querySelectorAll('.qlog');
+    if (qs.length !== lastQ) {                                          // a new question: bring it to the top
+      lastQ = qs.length; pinned = true;
+      const q = qs[qs.length - 1];
+      if (q) { const off = q.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 10; go(p, off); return; }
+    }
+    if (pinned && p.scrollHeight !== lastH) {                           // the answer is growing: follow it
+      const q = qs[qs.length - 1];
+      const qTop = q ? q.getBoundingClientRect().top - p.getBoundingClientRect().top + p.scrollTop - 10 : 0;
+      const bottom = p.scrollHeight - p.clientHeight;
+      go(p, Math.min(bottom, Math.max(qTop, p.scrollTop)));            // never push the question off the top
+    }
+    lastH = p.scrollHeight;
+  }
+  P.__fbScroll = function(){ lastQ = -1; setTimeout(latest, 80); };
+  function watch(){
+    const p = pane(); if(!p){ setTimeout(watch, 300); return; }
+    if (p.__fbw) return; p.__fbw = true; lastQ = -1;
+    p.addEventListener('scroll', ()=>{ if (Date.now() - auto > 900) pinned = p.scrollHeight - p.scrollTop - p.clientHeight < 160; }, {passive:true});
+    new P.MutationObserver(()=>{ clearTimeout(P.__fbT); P.__fbT = setTimeout(latest, 60); })
+      .observe(p, {childList:true, subtree:true});
+    latest();
+  }
+  setInterval(()=>{ const p = pane(); if (p && !p.__fbw) watch(); const pg = page(); if (pg && pg.scrollTop) pg.scrollTop = 0; }, 600);
+  watch();
+})();
+</script>""", height=0)
 
 
 typed = st.chat_input("Ask the agent about polar rules, permits, safety or the generator…", max_chars=2000)
@@ -1244,6 +1310,7 @@ question = SS.pop("pending", None) or typed
 if question is not None:
     history = [x for x in SS.chat]
     SS.chat.append({"role": "user", "text": question, "at": time.strftime("%H:%M")})
+    _components.html("<script>window.parent.__fbScroll && window.parent.__fbScroll();</script>", height=0)
     with tail:
         with st.chat_message("user"):
             st.markdown(f"<div class='qlog'><small>NEW · {time.strftime('%H:%M')}</small>"

@@ -28,6 +28,14 @@ DOC_NAMES = {
     "svalbard_environmental_protection_act.pdf": "Svalbard Environmental Protection Act 2001",
     "polar_expeditions_manual.pdf": "RGS Polar Expeditions Manual",
     "honda_eu2200i_manual.pdf": "Honda EU2200i Manual",
+    # added by the data branch (labels match ingest.py)
+    "unis_safety_instruction_2018.pdf": "UNIS Safety Instruction 2018",
+    "aarhus_arctic_fieldwork_guide.pdf": "Aarhus Arctic Fieldwork Guide",
+    "usap_peninsula_field_manual_2026.pdf": "USAP Peninsula Field Manual 2026",
+    "antarctic_visitor_guidelines.pdf": "Antarctic Visitor Guidelines",
+    "atcm_visitor_guidelines_2011.pdf": "ATCM Visitor Guidelines 2011",
+    "unis_polar_bear_safety_2023.pdf": "UNIS Polar Bear Safety 2023",
+    "svalbard_firearms_guidelines.pdf": "Svalbard Firearms Guidelines",
 }
 ANTARCTIC = {"Antarctic Treaty 1959", "Madrid Protocol 1991"}
 SVALBARD = {"Svalbard Treaty 1920", "Svalbard Environmental Protection Act 2001"}
@@ -261,6 +269,13 @@ DOC_TAGS = {
     "Svalbard Environmental Protection Act 2001": "Norway / Svalbard",
     "RGS Polar Expeditions Manual": "Field safety",
     "Honda EU2200i Manual": "Equipment",
+    "UNIS Safety Instruction 2018": "Field safety",
+    "Aarhus Arctic Fieldwork Guide": "Field safety",
+    "USAP Peninsula Field Manual 2026": "Field safety",
+    "UNIS Polar Bear Safety 2023": "Field safety",
+    "Svalbard Firearms Guidelines": "Norway / Svalbard",
+    "Antarctic Visitor Guidelines": "Antarctic Treaty",
+    "ATCM Visitor Guidelines 2011": "Antarctic Treaty",
 }
 
 
@@ -311,10 +326,11 @@ def did_you_mean(question: str) -> str | None:
     out = []
     for tok in re.findall(r"\w+|\W+", question):
         low = tok.lower()
-        if tok.isalpha() and len(low) >= 5 and low not in vocab and low not in _STOP:
+        if tok.isalpha() and tok[0].islower() and len(low) >= 5 and low not in vocab and low not in _STOP:  # names (Troll) stay
             m = difflib.get_close_matches(low, vocab, n=1, cutoff=0.8)
             if m and m[0] != low:
                 tok = m[0].capitalize() if tok[0].isupper() else m[0]
                 changed = True
         out.append(tok)
-    return "".join(out) if changed else None
+    fixed = "".join(out)
+    return fixed if changed and fixed.lower() != question.lower() else None

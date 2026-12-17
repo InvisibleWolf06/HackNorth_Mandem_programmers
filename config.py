@@ -26,8 +26,8 @@ CHUNK_WORDS = _env("CHUNK_WORDS", 380, int)                      # ~500 tokens
 OVERLAP_WORDS = _env("OVERLAP_WORDS", 60, int)                     # ~80 tokens
 
 # Retrieval and the refusal gate
-USE_HYBRID = _env("HYBRID", True, bool)        # dense + BM25 keyword candidates
-USE_RERANK = _env("RERANK", True, bool)        # cross-encoder re-orders the candidates
+USE_HYBRID = _env("HYBRID", False, bool)       # BM25 keyword candidates (off: no gain on our test, see eval/sweep.md)
+USE_RERANK = _env("RERANK", False, bool)       # cross-encoder re-rank (off: 17/20 -> 14/20 on our test)
 RERANK_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"   # 90 MB, CPU, cached after first run
 RERANK_FLOOR = 0.25                     # re-ranker relevance below this on the best passage -> refuse
 FUSION = (2, 1, 2)                      # rank-fusion weights: dense, BM25, re-ranker
@@ -43,8 +43,8 @@ SYNONYMS = {
 }
 TOP_K = 5                               # passages returned (shown as sources)
 SEND_K = 4                              # passages sent to the LLM
-GATE_THRESHOLD = _env("THRESHOLD", 0.55, float)                  # best similarity below this -> refuse (tune with eval.py)
-GREEN_AT = 0.70                         # meter: >= green, >= GATE amber, else red
+GATE_THRESHOLD = _env("THRESHOLD", 0.65, float)                  # best similarity below this -> refuse (tune with eval.py)
+GREEN_AT = 0.75                         # meter: >= green, >= GATE amber, else red
 
 SAFETY_WORDS = [
     "frostbite", "hypothermia", "whiteout", "injury", "injured", "bleeding",

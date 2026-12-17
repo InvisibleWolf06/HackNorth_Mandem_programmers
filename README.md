@@ -1,6 +1,6 @@
 # Fieldbook: the Polar Librarian
 
-Offline question answering over six polar documents, with page citations and honest refusals.
+Offline question answering over 13 polar documents (treaties, laws, field manuals), with page citations and honest refusals.
 Built for HackNorth Polar Edition, problem 2.4 "The Polar Librarian".
 
 Ask a question about Antarctic or Svalbard rules, polar field safety or the camp generator.
@@ -15,7 +15,9 @@ Everything runs on one laptop with a local model, with Wi-Fi off.
 - A clearly different grey "Not in the library" card when the documents do not cover the question.
 - "Offline · local model" badge, answer time (target under 10 s) and a confidence meter.
 - Safety-first toggle: warnings go in a red box at the top of the answer.
-- Two-jurisdiction box when a question touches both Svalbard and Antarctica.
+- Two-jurisdiction box when a question touches both Svalbard and Antarctica: the engine fetches the best passages from each place and never merges the two rules.
+- Every sentence of an answer carries a `[Document, p.N]` tag; a sentence the model leaves untagged gets the passage it was written from.
+- Offline voice: record the question (faster-whisper tiny.en) and hear the answer (Piper en_US-lessac-medium). Nothing leaves the laptop.
 - Day, Night and Red (night-vision) themes, high contrast, large-text switch and an in-app dimmer for dark tents.
 - Question starter chips, Enter to ask, and "Did you mean…" suggestions from the library's own vocabulary.
 - Sidebar list of loaded documents with tags; press and hold to remove one (moves it to `library/_removed/`).
@@ -23,20 +25,15 @@ Everything runs on one laptop with a local model, with Wi-Fi off.
 
 ## Library
 
-| File | Document |
-|---|---|
-| `antarctic_treaty_1959.pdf` | Antarctic Treaty 1959 |
-| `madrid_protocol_1991.pdf` | Protocol on Environmental Protection to the Antarctic Treaty (Madrid Protocol) 1991 |
-| `svalbard_treaty_1920.pdf` | Svalbard Treaty 1920 |
-| `svalbard_environmental_protection_act.pdf` | Svalbard Env. Protection Act (2001, English, unofficial) |
-| `polar_expeditions_manual.pdf` | RGS Polar Expeditions Manual, 4th ed. 2003 |
-| `honda_eu2200i_manual.pdf` | Honda EU2200i generator owner's manual |
+13 public PDFs in `library/`: Antarctic Treaty 1959, Madrid Protocol 1991, ATCM Visitor Guidelines 2011, Antarctic Visitor Guidelines,
+USAP Peninsula Field Manual 2026, Svalbard Treaty 1920, Svalbard Environmental Protection Act 2001, Svalbard Firearms Guidelines,
+UNIS Safety Instruction 2018, UNIS Polar Bear Safety 2023, Aarhus Arctic Fieldwork Guide, RGS Polar Expeditions Manual and the Honda EU2200i manual.
 
 Sources and licences: see `sources.md`.
 
 ## Run it
 
-Needs Windows, Python 3.11+, Git and [Ollama](https://ollama.com) with `llama3.2:3b`, `qwen2.5:3b` and `nomic-embed-text`.
+Needs Windows, Python 3.11+, Git and [Ollama](https://ollama.com) with `qwen2.5:3b` and `nomic-embed-text` (`setup.bat` pulls them and the Piper voice).
 
 ```bat
 git clone <repo-url> fieldbook
@@ -75,17 +72,35 @@ python eval.py --no-gate --label "no gate"
 A question counts as correct when the app answers and cites the gold document within one page of the gold page.
 A refusal question counts as correct only when the app refuses. Results go to `eval/results.csv` and `eval/scores.csv`.
 
-| Run | Correct (of 20) | Refusals (of 5) | Avg time |
-|---|---|---|---|
-| No gate (before) | | | |
-| With gate (after) | | | |
+Measured on 17 Dec 2026 on the team laptop (RTX 3050, Qwen2.5 3B via Ollama, Wi-Fi off), with `python sweep.py`:
 
-Targets: at least 16/20 correct, 5/5 refusals, under 10 s per answer.
+| Setting | Correct | Refusals | Wrong guesses | Avg s |
+| --- | --- | --- | --- | --- |
+| Plain LLM, no library | 0/20 | 4/5 | 1 | 1.0 |
+| RAG, chunk 1000, no gate | 19/20 | 5/5 | 1 | 2.2 |
+| RAG, chunk 500, no gate | 19/20 | 5/5 | 1 | 1.6 |
+| Chunk 500 + refusal gate | 19/20 | 5/5 | 1 | 1.3 |
+| + hybrid search + re-ranker | 18/20 | 5/5 | 1 | 3.7 |
+| chunk 500 + gate 0.55 | 19/20 | 5/5 | 1 | 1.8 |
+| chunk 500 + gate 0.72 | 19/20 | 5/5 | 1 | 1.3 |
+
+**Shipped setting:** 500-token chunks, dense search with nomic-embed-text, refusal gate at 0.65: **19/20 correct, 5/5 refusals, 1.3 s per answer.**
+
+What the table shows:
+- The plain model cannot cite a page, so none of its answers count. It also invented an answer to one out-of-library question.
+- On these five out-of-library questions the model also refused when we turned the gate off. The gate still matters: those refusals take 0.1 s instead of an LLM call, and a weak retrieval can never reach the model.
+- A cross-encoder re-ranker (ms-marco-MiniLM) and BM25 hybrid search scored lower (18/20) and were 3x slower, so they are off by default. Switch them on with `FIELDBOOK_RERANK=1` and `FIELDBOOK_HYBRID=1`.
+- The one miss (id 12, naval bases on Svalbard) is a retrieval miss: the 1920 treaty is an OCR scan that calls the islands "Spitsbergen". A synonym list helps but does not fully fix it.
+
+Test-set note: the questions were written for the first six documents. When the library grew to 13, we accepted the USAP manual's frostbite pages for id 17 and the ATCM and USAP souvenir rules for id 6, because those pages answer the question. Each gold page was checked by hand.
+
+Targets were at least 16/20 correct, 5/5 refusals and under 10 s per answer. All three are met.
 
 ## How it works
 
 `ingest.py` reads each PDF page with PyMuPDF, cuts it into 380-word chunks with 60 words of overlap and stores them in Chroma with the document name and page.
-`answer.py` embeds the question, takes the top 5 passages and refuses when the best score is below `GATE_THRESHOLD`; otherwise the local model answers from those passages only, with citations.
+`answer.py` embeds the question (with a few in-document synonyms, such as Svalbard to Spitsbergen) and takes the top 5 passages. A question about both Svalbard and Antarctica takes the best two from each place. It refuses before calling the model when the best score is below `GATE_THRESHOLD`. Otherwise Qwen2.5 3B answers from four passages only, and every sentence is tied to a `[doc, page]` tag.
+`conflict.py` flags answers whose strong passages come from both jurisdictions. `voice.py` handles offline speech in and out. `sweep.py` produces the table above.
 `app.py` is the Streamlit interface and `eval.py` the scorer; both go through `app_backend.py`, the only file to change if `answer.py` returns different field names.
 
 ## Team

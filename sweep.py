@@ -8,8 +8,8 @@ Rows:
   1. Plain LLM, no library          the model answers alone (it cannot cite pages)
   2. RAG, chunk 1000, no gate       dense search only, ~1000-token chunks
   3. RAG, chunk 500, no gate        dense search only, ~500-token chunks
-  4. Chunk 500 + refusal gate       + the gate before the model
-  5. + hybrid search + re-ranker    + BM25 keywords and a cross-encoder (the shipped setting)
+  4. Chunk 500 + refusal gate       + the gate before the model (the shipped setting)
+  5. + hybrid search + re-ranker    + BM25 keywords and a cross-encoder (tested, not shipped)
 Wrong guess = answered an out-of-library question, or cited the wrong document or page.
 """
 import argparse
@@ -95,9 +95,9 @@ def main():
     table.append(run_eval("RAG, chunk 1000, no gate", dict(dense, FIELDBOOK_COLLECTION="fieldbook_c1000"), no_gate=True))
     table.append(run_eval("RAG, chunk 500, no gate", dense, no_gate=True))
     table.append(run_eval("Chunk 500 + refusal gate", dense))
-    table.append(run_eval("+ hybrid search + re-ranker", {}))
+    table.append(run_eval("+ hybrid search + re-ranker", {"FIELDBOOK_HYBRID": "1", "FIELDBOOK_RERANK": "1"}))
     for t in [float(x) for x in args.thresholds.split(",") if x.strip()]:
-        table.append(run_eval(f"shipped, gate {t:.2f}", {}, threshold=t))
+        table.append(run_eval(f"chunk 500 + gate {t:.2f}", dense, threshold=t))
 
     with open(os.path.join(EVAL, "sweep.csv"), "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(table[0].keys()))
@@ -109,7 +109,7 @@ def main():
     open(os.path.join(EVAL, "sweep.md"), "w", encoding="utf-8").write("\n".join(md) + "\n")
     print("\n" + "\n".join(md))
     # leave eval/results.csv showing the shipped setting
-    run_eval("shipped", {})
+    run_eval("shipped", {})   # config.py defaults
 
 
 if __name__ == "__main__":

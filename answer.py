@@ -103,6 +103,15 @@ def expand(question):
     return question + (" (" + ", ".join(extra) + ")" if extra else "")
 
 
+PLACE_WORDS = {"Svalbard": ("svalbard", "spitsbergen", "longyearbyen", "norway", "norwegian"),
+               "Antarctica": ("antarctic", "antarctica", "madrid protocol")}
+
+
+def regions_in(question):
+    q = question.lower()
+    return [p for p, words in PLACE_WORDS.items() if any(w in q for w in words)]
+
+
 def retrieve(question, k=None):
     """Top-k passages, best first.
     Candidates = top dense (meaning) + top BM25 (exact words). A cross-encoder scores each one, and the
@@ -144,6 +153,20 @@ def retrieve(question, k=None):
         if s["metas"][i]["doc"] in config.PRIMARY_DOCS and (not rr or rr[i] > 0):
             fused[i] = fused.get(i, 0.0) + config.PRIMARY_BOOST
     order = sorted(cand, key=lambda i: fused.get(i, 0.0), reverse=True)
+
+    # two-place question (Svalbard AND Antarctica): take the best passages from each place,
+    # so both rules reach the model and the conflict flag can show them side by side
+    places = regions_in(question)
+    if len(places) == 2:
+        per = []
+        for place in places:
+            mine = [i for i in order if s["metas"][i].get("region") == place]
+            if len(mine) < 2:   # widen past the candidate list
+                mine += [int(i) for i in np.argsort(-cos) if s["metas"][int(i)].get("region") == place
+                         and int(i) not in mine][:2]
+            per.append(mine[:2])
+        mixed = [i for pair in zip(*per) for i in pair]
+        order = mixed + [i for i in order if i not in mixed]
 
     hits = []
     for i in order[:k]:
@@ -202,6 +225,31 @@ def _clean_tags(text, passages):
     return re.sub(r"\[([^\[\]]+?), p\.(\d+)\]", fix, text)
 
 
+TAG_RE = re.compile(r"\[[^\[\]]+?, p\.\d+\]")
+
+
+def attribute(text, passages, min_overlap=3):
+    """Every claim gets a source: a sentence the model left untagged gets the tag of the passage
+    that shares the most words with it (at least min_overlap content words)."""
+    bags = [set(_tokens(h["text"])) for h in passages]
+    out = []
+    for line in text.split("\n"):
+        parts = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", line)
+        fixed = []
+        for sent in parts:
+            words = set(_tokens(TAG_RE.sub("", sent)))
+            if TAG_RE.search(sent) or len(words) < 4:
+                fixed.append(sent)
+                continue
+            best = max(range(len(passages)), key=lambda j: len(words & bags[j]))
+            if len(words & bags[best]) >= min_overlap:
+                t = tag(passages[best])
+                sent = re.sub(r"([.!?]?)$", lambda m: f" {t}{m.group(1)}", sent.rstrip(), count=1)
+            fixed.append(sent)
+        out.append(" ".join(fixed))
+    return "\n".join(out)
+
+
 def answer(question, model=None, threshold=None, use_gate=True):
     t0 = time.time()
     model = model or config.LLM_MODEL
@@ -238,7 +286,7 @@ def answer(question, model=None, threshold=None, use_gate=True):
         out.update(refused=True, confidence="red")
         text = config.REFUSAL
     else:
-        text = _clean_tags(text, passages)
+        text = attribute(_clean_tags(text, passages), passages)
         if not re.search(r"\[[^\[\]]+, p\.\d+\]", text):      # every answer carries at least one source
             text = text.rstrip() + " " + tag(passages[0])
         if out["safety"]:

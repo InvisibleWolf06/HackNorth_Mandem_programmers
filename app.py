@@ -294,6 +294,26 @@ with left:
                                  placeholder="Type a question and press Enter")
         asked = bc.form_submit_button("Ask", width="stretch")
 
+    # ---- offline voice (voice.py): Whisper-tiny in, Piper out. Nothing leaves the laptop.
+    def heard() -> None:
+        clip = SS.get(f"mic{SS.get('mic_n', 0)}")
+        if clip is None:
+            return
+        try:
+            import voice
+            text = voice.transcribe(clip.getvalue()).strip()
+        except Exception as e:  # noqa: BLE001
+            SS.voice_err = f"Voice input failed: {e}"
+            return
+        SS.mic_n = SS.get("mic_n", 0) + 1          # fresh recorder next time
+        if text:
+            set_q(text, True)
+
+    with st.expander("Ask by voice (offline)"):
+        st.audio_input("Record your question, then stop", key=f"mic{SS.get('mic_n', 0)}", on_change=heard)
+        if SS.get("voice_err"):
+            st.warning(SS.pop("voice_err"))
+
     if DEMO:  # slider only in demo runs: $env:FIELDBOOK_DEMO="1"
         g1, g2 = st.columns([2, 3])
         threshold = g1.slider("Refusal gate", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05, key="gate",
@@ -374,18 +394,17 @@ with left:
 
         if r["refused"]:
             st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
-                        f"<p>None of the six documents cover this, so Fieldbook will not guess. "
+                        f"<p>None of the {len(docs)} documents cover this, so Fieldbook will not guess. "
                         f"The closest passage scored {float(r['best'] or 0):.2f}, below the gate of {res['threshold']:.2f}.</p>"
                         f"<p>Try a question about the Antarctic Treaty, the Madrid Protocol, Svalbard law, "
                         f"polar field safety or the generator.</p></div>", unsafe_allow_html=True)
         else:
             body, srcs = numbered_sources(r)
             SS.srcs = srcs
-            safety_q = res["safety"] and (bool(r.get("safety")) or any(w in res["q"].lower() for w in fb.SAFETY_WORDS)
-                                          or any(fb.doc_tag(s["doc"]) == "Field safety" for s in srcs))
+            safety_q = res["safety"] and (bool(r.get("safety")) or any(w in res["q"].lower() for w in fb.SAFETY_WORDS))
             if safety_q:
                 warns = []
-                for s in [r["answer"]] + [h["text"] for h in r["hits"][:3]]:
+                for s in [fb.CITE_RE.sub("", r["answer"])] + [h["text"] for h in r["hits"][:3]]:
                     for m in WARN_RE.finditer(s):
                         w = " ".join(m.group(0).split())
                         if 15 < len(w) < 260 and w not in warns:
@@ -407,6 +426,14 @@ with left:
 
             st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4>"
                         f"<div class='body'>{body}</div></div>", unsafe_allow_html=True)
+
+            if st.button("Read the answer aloud", key="speak"):
+                try:
+                    import voice
+                    spoken = fb.CITE_RE.sub("", r["answer"]).replace(fb.SAFETY_LINE, "").strip()
+                    st.audio(voice.speak(spoken), format="audio/wav", autoplay=True)
+                except Exception as e:  # noqa: BLE001
+                    st.warning(f"Voice output failed: {e}")
 
             st.markdown(f"#### {icon('book-open', 18)} Sources · click to open the page", unsafe_allow_html=True)
             for i, s in enumerate(srcs, 1):

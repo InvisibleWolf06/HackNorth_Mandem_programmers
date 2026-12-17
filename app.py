@@ -1,0 +1,374 @@
+"""app.py (Akhil): Fieldbook, the Polar Librarian. Run: streamlit run app.py
+Test mode without models: set FIELDBOOK_FAKE=1 (cmd) or $env:FIELDBOOK_FAKE="1" (PowerShell).
+Fully offline: Space Grotesk is bundled in assets/fonts, Lucide icons are inlined in ui_icons.py.
+"""
+import base64
+import html
+import os
+import re
+import socket
+import time
+
+import streamlit as st
+
+import app_backend as fb
+from ui_icons import icon
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", layout="wide")
+
+# ---------------------------------------------------------------- themes
+THEMES = {  # high-contrast palettes
+    "Day":   {"bg": "#ffffff", "panel": "#f3f5f8", "card": "#ffffff", "text": "#0b0f14", "muted": "#3d4a5a",
+              "accent": "#0057d9", "border": "#c9d2de", "ok": "#0a7a32", "warn": "#b00020"},
+    "Night": {"bg": "#0b0f14", "panel": "#121821", "card": "#161e29", "text": "#f2f5f9", "muted": "#b7c3d1",
+              "accent": "#5fb4ff", "border": "#2c3a4c", "ok": "#4ade80", "warn": "#ff6b6b"},
+    "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
+              "accent": "#ff2a2a", "border": "#5a0d0d", "ok": "#ff6a6a", "warn": "#ff0000"},
+}
+SS = st.session_state
+SS.setdefault("theme", "Night")
+SS.setdefault("result", None)
+SS.setdefault("qbox", "")
+
+
+@st.cache_data
+def font_css() -> str:
+    out = []
+    for w in (400, 500, 700):
+        p = os.path.join(HERE, "assets", "fonts", f"space-grotesk-latin-{w}-normal.woff2")
+        if os.path.exists(p):
+            b64 = base64.b64encode(open(p, "rb").read()).decode()
+            out.append(f"@font-face{{font-family:'Space Grotesk';font-style:normal;font-weight:{w};"
+                       f"font-display:swap;src:url(data:font/woff2;base64,{b64}) format('woff2');}}")
+    return "".join(out)
+
+
+def cursor_url(color: str) -> str:
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><path d='M3 2l7 19 2.5-7.5L20 11z' "
+           f"fill='{color}' stroke='black' stroke-width='1.2'/></svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
+def inject_css(t: dict, big: bool, dim: float) -> None:
+    scale = 1.38 if big else 1.15
+    st.markdown(f"""<style>{font_css()}
+:root {{ --bg:{t['bg']}; --panel:{t['panel']}; --card:{t['card']}; --text:{t['text']}; --muted:{t['muted']};
+        --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; }}
+html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
+[data-testid=stIconMaterial], .material-symbols-rounded {{ font-family:'Material Symbols Rounded' !important; }}
+[data-testid=stToolbarActions], [data-testid=stMainMenu], [data-testid=stAppDeployButton], [data-testid=stDecoration], footer {{ display:none !important; }}
+[data-testid=stExpandSidebarButton], [data-testid=stSidebarCollapsedControl], [data-testid=stSidebarCollapseButton] {{ visibility:visible !important; display:flex !important; color:var(--text) !important; z-index:1000001; }}
+.block-container {{ padding-top:2.2rem; max-width:1500px; }}
+h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; }}
+[data-baseweb=slider] [role=slider] {{ background:var(--accent) !important; box-shadow:none !important; }}
+[data-baseweb=slider] > div > div > div {{ background:var(--accent) !important; }}
+label[data-baseweb=checkbox] input:checked + div, [data-testid=stCheckbox] input:checked + div {{ background:var(--accent) !important; }}
+[data-baseweb=radio] div:first-child {{ border-color:var(--accent); }}
+.stButton > button p {{ white-space:normal; line-height:1.25; }}
+.stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem;
+         cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
+.stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:url({cursor_url(t['accent'])}) 3 2, pointer; }}
+.stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color:var(--text); }}
+.stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:500; }}
+.stApp label, .stApp label p, .stButton > button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
+.stApp p, .stApp li, .stMarkdown p {{ font-size:{scale}rem; line-height:1.55; }}
+section[data-testid=stSidebar] p, section[data-testid=stSidebar] span {{ font-size:{1.02*scale}rem; }}
+.card .body, .card .body * {{ font-weight:600 !important; }}
+.card h4 {{ font-size:{1.25*scale}rem !important; font-weight:700 !important; }}
+.stApp [data-testid=stCaptionContainer], .stApp small {{ color:var(--muted) !important; }}
+section[data-testid=stSidebar] {{ background:var(--panel); border-right:1px solid var(--border); }}
+header[data-testid=stHeader] {{ background:transparent; }}
+input, textarea, [data-baseweb=select] > div {{ background:var(--card) !important; color:var(--text) !important;
+        border-radius:var(--r) !important; caret-color:var(--accent); font-size:{1.05*scale}rem !important; }}
+[data-baseweb=input] {{ border-radius:var(--r) !important; border:2px solid var(--border) !important; background:var(--card) !important; }}
+[data-baseweb=input]:focus-within {{ border-color:var(--accent) !important; }}
+.stButton > button, .stFormSubmitButton > button {{ border-radius:var(--r); border:1.5px solid var(--border);
+        background:var(--card); color:var(--text); transition:transform .15s ease, box-shadow .15s ease, border-color .15s;
+        position:relative; overflow:hidden; }}
+.stButton > button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
+        box-shadow:0 6px 18px -8px var(--accent); color:var(--accent); }}
+.stFormSubmitButton > button {{ background:var(--accent); color:var(--bg); border-color:var(--accent); font-weight:700; }}
+.stFormSubmitButton > button:hover {{ color:var(--bg); }}
+[data-testid=stExpander] details, [data-testid=stForm] {{ border-radius:var(--r); border:1px solid var(--border); background:var(--card); }}
+.card {{ background:var(--card); border:1.5px solid var(--border); border-radius:var(--r); padding:1.1rem 1.3rem;
+        margin:.4rem 0 1rem; transition:box-shadow .2s, transform .2s; animation:fadein .35s ease; }}
+.card:hover {{ box-shadow:0 10px 28px -14px var(--accent); }}
+.card h4 {{ margin:0 0 .5rem; display:flex; gap:.5rem; align-items:center; color:var(--text); }}
+.card .body {{ font-size:{1.08*scale}rem; line-height:1.6; }}
+.refusal {{ background:repeating-linear-gradient(135deg, #8a8f98 0 2px, transparent 2px 10px), #50565f;
+        color:#f2f2f2; border:2px dashed #b0b5bd; }}
+.refusal h4, .refusal p {{ color:#f5f5f5 !important; }}
+.safety {{ background:#b00020; color:#fff; border:2px solid #ff4d4d; }}
+.safety h4, .safety li, .safety p {{ color:#fff !important; }}
+.juris {{ background:#ffe14d; color:#1a1400; border:2px solid #c9a800; }}
+.juris h4, .juris p, .juris b {{ color:#1a1400 !important; }}
+sup.cite {{ background:var(--accent); color:var(--bg); border-radius:6px; padding:0 .35em; font-weight:700; font-size:.75em; }}
+.pill {{ display:inline-flex; align-items:center; gap:.35rem; border-radius:999px; padding:.15rem .7rem;
+        border:1.5px solid var(--border); font-size:.85em; margin:.15rem .25rem .15rem 0; color:var(--text); }}
+.pill.ok {{ border-color:var(--ok); color:var(--ok); }} .pill.bad {{ border-color:var(--warn); color:var(--warn); }}
+.pill.acc {{ border-color:var(--accent); color:var(--accent); }}
+.lu {{ vertical-align:-3px; }}
+.skel {{ height:1rem; border-radius:8px; margin:.55rem 0; background:linear-gradient(90deg,var(--panel),var(--border),var(--panel));
+        background-size:200% 100%; animation:shimmer 1.1s linear infinite; }}
+@keyframes shimmer {{ from {{ background-position:200% 0; }} to {{ background-position:-200% 0; }} }}
+@keyframes fadein {{ from {{ opacity:0; transform:translateY(6px); }} to {{ opacity:1; transform:none; }} }}
+button.hold-arm::after {{ content:""; position:absolute; left:0; bottom:0; height:4px; width:100%; background:var(--warn);
+        transform-origin:left; animation:holdfill 1.2s linear forwards; }}
+@keyframes holdfill {{ from {{ transform:scaleX(0); }} to {{ transform:scaleX(1); }} }}
+.viewer-h {{ font-weight:700; font-size:1.1rem; margin:.3rem 0 .6rem; display:flex; gap:.4rem; align-items:center; }}
+#dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
+</style><div id="dimmer"></div>""", unsafe_allow_html=True)
+
+
+# Hold-to-confirm: buttons whose label starts with "Hold to" only fire after a 1.2 s press.
+HOLD_JS = """<script>
+const P = window.parent, D = P.document;
+if (!P.__fbHold) { P.__fbHold = true;
+  const arm = b => { if (b.__fb) return; b.__fb = true; let t = null;
+    b.addEventListener('click', e => { if (!b.dataset.ok) { e.stopPropagation(); e.preventDefault(); } else { delete b.dataset.ok; } }, true);
+    const start = () => { b.classList.add('hold-arm'); t = setTimeout(() => { b.classList.remove('hold-arm'); b.dataset.ok = 1; b.click(); }, 1200); };
+    const stop = () => { clearTimeout(t); b.classList.remove('hold-arm'); };
+    b.addEventListener('pointerdown', start); ['pointerup','pointerleave','pointercancel'].forEach(ev => b.addEventListener(ev, stop)); };
+  const scan = () => D.querySelectorAll('button').forEach(b => { if (b.innerText.trim().startsWith('Hold to')) arm(b); });
+  new P.MutationObserver(scan).observe(D.body, {childList:true, subtree:true}); scan(); }
+</script>"""
+
+
+@st.cache_data(ttl=15)
+def online() -> bool:
+    try:
+        socket.create_connection(("1.1.1.1", 53), timeout=0.6).close()
+        return True
+    except OSError:
+        return False
+
+
+# ---------------------------------------------------------------- sidebar
+with st.sidebar:
+    st.markdown(f"<div style='font-size:1.6rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 28)} Fieldbook</div>"
+                f"<div style='color:var(--muted);font-size:.85rem;margin-bottom:.6rem'>Polar Librarian · offline</div>", unsafe_allow_html=True)
+    net = "Wi-Fi on, not used" if online() else "no network"
+    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span><br>"
+                f"<span style='color:var(--muted);font-size:.82em'>Network: {net}</span>", unsafe_allow_html=True)
+    if fb.fake_mode():
+        st.caption("Test mode (FIELDBOOK_FAKE=1): word-matching stand-in, scores are not real.")
+
+    st.radio("Theme", list(THEMES), key="theme", horizontal=True)
+    big = st.toggle("Large text", value=False)
+    dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
+    safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
+
+    with st.expander("Model and gate"):
+        model = st.selectbox("Model", fb.MODELS)
+        threshold = st.slider("Gate threshold", 0.0, 1.0, float(fb.DEFAULT_THRESHOLD), 0.05,
+                              help="Below this best-passage score the app refuses instead of guessing.")
+
+    st.markdown(f"#### {icon('book-open', 18)} Library", unsafe_allow_html=True)
+    docs = fb.loaded_docs()
+    if not docs:
+        st.caption("No PDFs in library/ yet.")
+    for i, d in enumerate(docs):
+        st.markdown(f"<div style='margin:.2rem 0'>{icon('file-text', 15)} <b>{html.escape(d['label'])}</b><br>"
+                    f"<span class='pill acc'>{icon('map-pin', 13)} {html.escape(d['tag'])}</span>"
+                    f"<span class='pill'>{d['pages']} pages</span></div>", unsafe_allow_html=True)
+    if docs:
+        with st.expander("Remove a document"):
+            st.caption("Press and hold for 1.2 s. The PDF moves to library/_removed/; re-run ingest.py after.")
+            for i, d in enumerate(docs):
+                if st.button(f"Hold to remove {d['label']}", key=f"rm{i}", width="stretch"):
+                    dest = fb.remove_doc(d["file"])
+                    st.toast(f"Moved to {os.path.relpath(dest, HERE)}")
+                    st.rerun()
+
+T = THEMES[SS.theme]
+inject_css(T, big, dim)
+try:
+    st.html(HOLD_JS, unsafe_allow_javascript=True)
+except TypeError:  # older Streamlit
+    import streamlit.components.v1 as components
+    components.html(HOLD_JS, height=0)
+
+# ---------------------------------------------------------------- question box
+st.markdown("# Ask the polar library")
+st.caption("Answers come only from the PDFs in the library, with numbered page citations. "
+           "If the library does not cover it, Fieldbook says so instead of guessing.")
+
+STARTERS = ["What should I do if ", "Is it allowed to ", "How do I ", "What are the rules for ",
+            "Rock samples: Svalbard vs Antarctica?", "Wi-Fi password at Troll station?"]
+CHIP_FULL = {"Rock samples: Svalbard vs Antarctica?": "Can I take rock samples home from Svalbard and from Antarctica?",
+             "Wi-Fi password at Troll station?": "What is the Wi-Fi password at Troll station?"}
+
+
+def set_q(text: str, auto: bool = False) -> None:
+    SS.qbox = text
+    SS.auto_ask = auto
+
+
+
+def view_src(i: int) -> None:
+    SS.view, SS.page_shift = i, 0
+
+
+def shift(d: int) -> None:
+    SS.page_shift = SS.get("page_shift", 0) + d
+
+
+left, right = st.columns([3, 2], gap="large")
+with left:
+    chip_cols = st.columns(3) + st.columns(3)
+    for c, s in zip(chip_cols, STARTERS):
+        full = s.endswith("?")
+        c.button(s.strip() + ("" if full else "…"), key="chip" + s, width="stretch",
+                 on_click=set_q, args=(CHIP_FULL.get(s, s), full))
+
+    with st.form("ask", clear_on_submit=False, border=False):
+        qc, bc = st.columns([6, 1])
+        question = qc.text_input("Question", key="qbox", label_visibility="collapsed",
+                                 placeholder="Type a question and press Enter")
+        asked = bc.form_submit_button("Ask", width="stretch")
+
+    if SS.pop("auto_ask", False) and SS.qbox.strip():
+        asked, question = True, SS.qbox
+
+    # ---------------------------------------------------------------- run
+    if asked and question.strip():
+        slot = st.empty()
+        with slot.container():
+            bar = st.progress(0, text="Checking spelling against the library…")
+            st.markdown("<div class='card'>" + "".join(f"<div class='skel' style='width:{w}%'></div>"
+                        for w in (35, 92, 88, 70)) + "</div>", unsafe_allow_html=True)
+            suggestion = fb.did_you_mean(question)
+            bar.progress(30, text="Searching the library…")
+            time.sleep(0.05)
+            bar.progress(60, text="Writing the answer with the local model…")
+            r = fb.ask(question, threshold=threshold, model=model, safety=safety)
+            bar.progress(100, text="Done")
+        slot.empty()
+        SS.result = {"q": question, "r": r, "suggestion": suggestion, "safety": safety, "threshold": threshold}
+        SS.view, SS.page_shift, SS.srcs = 0, 0, []
+
+
+    def numbered_sources(r: dict) -> tuple[str, list[dict]]:
+        """Replaces [Doc, p.N] with [n] and returns the numbered sources."""
+        srcs: list[dict] = []
+
+        def find(doc, page):
+            for h in r["hits"]:
+                if h["doc"] == doc and h["page"] == page:
+                    return h
+            same = [h for h in r["hits"] if h["doc"] == doc]
+            return dict(same[0], page=page) if same else {"doc": doc, "page": page, "text": "", "score": 0.0,
+                                                          "file": fb.doc_file(doc)}
+
+        def sub(m):
+            doc, page = m.group(1).strip(), int(m.group(2))
+            for i, s in enumerate(srcs, 1):
+                if s["doc"] == doc and s["page"] == page:
+                    return f"<sup class='cite'>{i}</sup>"
+            srcs.append(find(doc, page))
+            return f"<sup class='cite'>{len(srcs)}</sup>"
+
+        body = html.escape(r["answer"].replace(fb.SAFETY_LINE, "").strip())
+        body = fb.CITE_RE.sub(sub, body).replace("\n", "<br>")
+        if not srcs:
+            srcs = list(r["hits"][:3])
+        return body, srcs
+
+
+    WARN_RE = re.compile(r"[^.!?]*\b(never|do not|don't|danger|warning|caution|must|avoid|risk|immediately)\b[^.!?]*[.!?]",
+                         re.I)
+
+    res = SS.result
+    if res:
+        r = res["r"]
+        if res["suggestion"]:
+            sc1, sc2 = st.columns([4, 1])
+            sc1.markdown(f"{icon('sparkles', 16)} Did you mean: **{html.escape(res['suggestion'])}**",
+                         unsafe_allow_html=True)
+            sc2.button("Ask that", key="dym", on_click=set_q, args=(res["suggestion"], True), width="stretch")
+
+        fast = r["seconds"] < 10
+        conf = {"green": ("ok", "High confidence"), "amber": ("acc", "Medium confidence"),
+                "red": ("bad", "Not supported")}.get(r["confidence"], ("acc", "Medium confidence"))
+        st.markdown(f"<span class='pill {'ok' if fast else 'bad'}'>{icon('clock', 14)} {r['seconds']:.1f} s "
+                    f"{'· under 10 s' if fast else '· over 10 s target'}</span>"
+                    f"<span class='pill {conf[0]}'>{icon('shield-alert', 14)} {conf[1]} · best {float(r['best'] or 0):.2f}</span>"
+                    f"<span class='pill'>{icon('cpu', 14)} {html.escape(r['engine'])}</span>", unsafe_allow_html=True)
+
+        if r["refused"]:
+            st.markdown(f"<div class='card refusal'><h4>{icon('ban', 22)} Not in the library</h4>"
+                        f"<p>None of the six documents cover this, so Fieldbook will not guess. "
+                        f"The closest passage scored {float(r['best'] or 0):.2f}, below the gate of {res['threshold']:.2f}.</p>"
+                        f"<p>Try a question about the Antarctic Treaty, the Madrid Protocol, Svalbard law, "
+                        f"polar field safety or the generator.</p></div>", unsafe_allow_html=True)
+        else:
+            body, srcs = numbered_sources(r)
+            SS.srcs = srcs
+            safety_q = res["safety"] and (any(w in res["q"].lower() for w in fb.SAFETY_WORDS)
+                                          or any(fb.doc_tag(s["doc"]) == "Field safety" for s in srcs))
+            if safety_q:
+                warns = []
+                for s in [r["answer"]] + [h["text"] for h in r["hits"][:3]]:
+                    for m in WARN_RE.finditer(s):
+                        w = " ".join(m.group(0).split())
+                        if 15 < len(w) < 260 and w not in warns:
+                            warns.append(w)
+                items = "".join(f"<li>{html.escape(w)}</li>" for w in warns[:4])
+                st.markdown(f"<div class='card safety'><h4>{icon('triangle-alert', 22)} Safety first</h4>"
+                            f"<ul>{items}</ul><p><b>{html.escape(fb.SAFETY_LINE)}</b></p></div>", unsafe_allow_html=True)
+
+            if r["conflict"]:
+                sv, an = r["conflict"][0], r["conflict"][1]
+                st.markdown(f"<div class='card juris'><h4>{icon('scale', 22)} Different jurisdictions</h4>"
+                            f"<p>Svalbard follows Norwegian law; Antarctica follows the Antarctic Treaty System. "
+                            f"The rules differ, so read both.</p></div>", unsafe_allow_html=True)
+                j1, j2 = st.columns(2)
+                for col, title, h in ((j1, "Norway / Svalbard", sv), (j2, "Antarctic Treaty", an)):
+                    col.markdown(f"<div class='card juris'><h4>{icon('map-pin', 18)} {title}</h4>"
+                                 f"<p><b>{html.escape(h['doc'])}, p.{h['page']}</b></p>"
+                                 f"<p>{html.escape(h['text'][:420])}…</p></div>", unsafe_allow_html=True)
+
+            st.markdown(f"<div class='card'><h4>{icon('lightbulb', 22)} Answer</h4>"
+                        f"<div class='body'>{body}</div></div>", unsafe_allow_html=True)
+
+            st.markdown(f"#### {icon('book-open', 18)} Sources · click to open the page", unsafe_allow_html=True)
+            for i, s in enumerate(srcs, 1):
+                c1, c2 = st.columns([5, 1])
+                c1.markdown(f"<div class='card' style='padding:.7rem 1rem;margin:.2rem 0;'>"
+                            f"<sup class='cite'>{i}</sup> <b>{html.escape(s['doc'])}</b> · page {s['page']} "
+                            f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(s['doc'])}</span><br>"
+                            f"<span style='color:var(--muted)'>{html.escape((s.get('text') or '')[:260])}…</span></div>",
+                            unsafe_allow_html=True)
+                c2.button(f"Open [{i}]", key=f"open{i}", width="stretch", type="primary" if SS.get("view") == i - 1 else "secondary",
+                          on_click=view_src, args=(i - 1,))
+
+
+# ---------------------------------------------------------------- source viewer (right)
+with right:
+    st.markdown(f"<div class='viewer-h'>{icon('file-text', 18)} Source viewer</div>", unsafe_allow_html=True)
+    srcs = SS.get("srcs") or []
+    res = SS.result
+    if not res or res["r"]["refused"] or not srcs:
+        st.markdown("<div class='card' style='color:var(--muted)'>Ask a question: the cited PDF page opens here "
+                    "with the passage highlighted.</div>", unsafe_allow_html=True)
+    else:
+        idx = min(SS.get("view", 0), len(srcs) - 1)
+        src = srcs[idx]
+        page = src["page"] + SS.get("page_shift", 0) if isinstance(src["page"], int) else src["page"]
+        st.markdown(f"<sup class='cite'>{idx + 1}</sup> <b>{html.escape(src['doc'])}</b> · page {page} "
+                    f"<span class='pill acc'>{icon('map-pin', 13)} {fb.doc_tag(src['doc'])}</span>",
+                    unsafe_allow_html=True)
+        n1, n2, n3 = st.columns(3)
+        n1.button("‹ Prev page", on_click=shift, args=(-1,), width="stretch", disabled=not isinstance(page, int) or page <= 1)
+        n2.button("Cited page", on_click=view_src, args=(idx,), width="stretch")
+        n3.button("Next page ›", on_click=shift, args=(1,), width="stretch")
+        hl = src.get("text", "") if SS.get("page_shift", 0) == 0 else ""
+        png = fb.page_image(src.get("file"), page, hl) if isinstance(page, int) else None
+        with st.container(height=760, border=True):
+            if png:
+                st.image(png, width="stretch")
+            else:
+                st.info("Page preview not available: the PDF is not in library/.")
+        if hl:
+            st.caption("Highlighted passage: " + hl[:300] + "…")

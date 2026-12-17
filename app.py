@@ -66,19 +66,25 @@ def inject_css(t: dict, big: bool, dim: float) -> None:
         --accent:{t['accent']}; --border:{t['border']}; --ok:{t['ok']}; --warn:{t['warn']}; --r:14px; --onacc:{t['onacc']};
         --refbg:{t['refbg']}; --reftx:{t['reftx']}; --refbd:{t['refbd']}; --safbg:{t['safbg']}; --saftx:{t['saftx']};
         --jurbg:{t['jurbg']}; --jurtx:{t['jurtx']}; --jurbd:{t['jurbd']}; }}
-html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
+html, body, .stApp, .stApp *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded):not(.material-icons),
+[data-testid=stPopoverBody] *:not([data-testid=stIconMaterial]):not(.material-symbols-rounded) {{ font-family:'Space Grotesk', system-ui, 'Segoe UI', sans-serif !important; }}
 [data-testid=stIconMaterial], .material-symbols-rounded {{ font-family:'Material Symbols Rounded' !important; }}
 [data-testid=stToolbarActions], [data-testid=stMainMenu], [data-testid=stAppDeployButton], [data-testid=stDecoration], footer {{ display:none !important; }}
 [data-testid=stExpandSidebarButton], [data-testid=stSidebarCollapsedControl], [data-testid=stSidebarCollapseButton] {{ visibility:visible !important; display:flex !important; color:var(--text) !important; z-index:1000001; }}
-.block-container {{ padding-top:2.2rem; max-width:1500px; }}
-h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; }}
-.stButton > button p {{ white-space:normal; line-height:1.25; }}
+.block-container, [data-testid=stMainBlockContainer] {{ padding-top:1.1rem !important; padding-bottom:2rem !important; max-width:1500px; }}
+h1 {{ font-weight:700; letter-spacing:-.02em; font-size:{2.1*scale}rem !important; padding-top:0 !important; margin-top:0 !important; }}
+header[data-testid=stHeader] {{ height:0 !important; min-height:0 !important; pointer-events:none; }}
+header[data-testid=stHeader] * {{ pointer-events:auto; }}
+[data-testid=stSidebarHeader] {{ height:2.6rem !important; min-height:0 !important; padding-top:.6rem !important; margin-bottom:0 !important; }}
+[data-testid=stSidebarUserContent] {{ padding-top:0 !important; }}
+[data-testid=stExpandSidebarButton] {{ position:fixed; top:.6rem; left:.6rem; }}
+.stButton button p {{ white-space:normal; line-height:1.25; }}
 .stApp {{ background:var(--bg); color:var(--text); font-size:{scale}rem;
          cursor:url({cursor_url(t['accent'])}) 3 2, auto; }}
 .stApp a, .stApp button, .stApp [role=button], .stApp label {{ cursor:url({cursor_url(t['accent'])}) 3 2, pointer; }}
 .stApp p, .stApp li, .stApp label, .stApp span, .stApp h1, .stApp h2, .stApp h3, .stMarkdown {{ color:var(--text); }}
 .stApp p, .stApp li, .stApp span, .stApp div {{ font-weight:500; }}
-.stApp label, .stApp label p, .stButton > button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
+.stApp label, .stApp label p, .stButton button p, .stFormSubmitButton > button p {{ font-weight:700 !important; font-size:{scale}rem !important; }}
 .stApp p, .stApp li, .stMarkdown p {{ font-size:{scale}rem; line-height:1.55; }}
 section[data-testid=stSidebar] p, section[data-testid=stSidebar] span {{ font-size:{1.02*scale}rem; }}
 .card .body, .card .body * {{ font-weight:600 !important; }}
@@ -90,10 +96,10 @@ input, textarea, [data-baseweb=select] > div {{ background:var(--card) !importan
         border-radius:var(--r) !important; caret-color:var(--accent); font-size:{1.05*scale}rem !important; }}
 [data-baseweb=input] {{ border-radius:var(--r) !important; border:2px solid var(--border) !important; background:var(--card) !important; }}
 [data-baseweb=input]:focus-within {{ border-color:var(--accent) !important; }}
-.stButton > button, .stFormSubmitButton > button {{ border-radius:var(--r); border:1.5px solid var(--border);
+.stButton button, .stFormSubmitButton > button {{ border-radius:var(--r); border:1.5px solid var(--border);
         background:var(--card); color:var(--text); transition:transform .15s ease, box-shadow .15s ease, border-color .15s;
         position:relative; overflow:hidden; }}
-.stButton > button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
+.stButton button:hover, .stFormSubmitButton > button:hover {{ transform:translateY(-2px); border-color:var(--accent);
         box-shadow:0 6px 18px -8px var(--accent); color:var(--accent); }}
 .stFormSubmitButton > button {{ background:var(--accent); color:var(--onacc); border-color:var(--accent); font-weight:700; }}
 .stFormSubmitButton > button:hover {{ color:var(--onacc); filter:brightness(1.1); }}
@@ -125,10 +131,10 @@ button.hold-arm::after {{ content:""; position:absolute; left:0; bottom:0; heigh
 @keyframes holdfill {{ from {{ transform:scaleX(0); }} to {{ transform:scaleX(1); }} }}
 .viewer-h {{ font-weight:700; font-size:1.1rem; margin:.3rem 0 .6rem; display:flex; gap:.4rem; align-items:center; }}
 input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opacity:.9 !important; }}
-.stButton > button p {{ color:var(--text) !important; }}
-.stButton > button:hover p {{ color:var(--accent) !important; }}
-.stButton > button[kind=primary], .stButton > button[data-testid=stBaseButton-primary] {{ background:var(--accent); border-color:var(--accent); }}
-.stButton > button[kind=primary] p, .stButton > button[data-testid=stBaseButton-primary] p,
+.stButton button p {{ color:var(--text) !important; }}
+.stButton button:hover p {{ color:var(--accent) !important; }}
+.stButton button[kind=primary], .stButton button[data-testid=stBaseButton-primary] {{ background:var(--accent); border-color:var(--accent); }}
+.stButton button[kind=primary] p, .stButton button[data-testid=stBaseButton-primary] p,
 .stFormSubmitButton > button p, .stFormSubmitButton > button:hover p {{ color:var(--onacc) !important; }}
 [data-testid=stRadioOption] > div > div:first-child {{ background:transparent !important; border:2px solid var(--muted) !important; }}
 [data-testid=stRadioOption][data-selected=true] > div > div:first-child {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
@@ -144,7 +150,6 @@ input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opac
 [data-testid=stProgress] [role=progressbar] > div > div > div {{ background:var(--accent) !important; }}
 [data-testid=stAlertContainer] {{ border-radius:var(--r); }}
 [data-testid=InputInstructions] {{ display:none !important; }}
-[data-testid=stImage] img {{ border-radius:8px; filter:{page_filter}; }}
 [data-testid=stExpander] details, [data-testid=stExpander] summary, [data-testid=stExpander] details[open] > summary,
 [data-testid=stExpanderDetails] {{ background:var(--card) !important; color:var(--text) !important; }}
 [data-testid=stExpander] summary:hover, [data-testid=stExpander] summary:hover * {{ color:var(--accent) !important; }}
@@ -162,6 +167,52 @@ input::placeholder, textarea::placeholder {{ color:var(--muted) !important; opac
 [data-testid=stSelectbox] input {{ background:transparent !important; border:0 !important; border-radius:0 !important; }}
 [data-testid=stSelectbox] button {{ background:transparent !important; color:var(--text) !important; }}
 [data-testid=stSelectbox] button svg {{ color:var(--text) !important; fill:var(--text) !important; }}
+.viewer {{ overflow:auto; border:1.5px solid var(--border); border-radius:var(--r);
+        background:var(--panel); padding:10px; animation:fadein .3s ease; }}
+.viewer img {{ display:block; margin:0 auto; border-radius:8px; filter:{page_filter};
+        box-shadow:0 8px 24px -12px rgba(0,0,0,.5); transition:width .25s ease; }}
+.vhead {{ display:flex; flex-wrap:wrap; gap:.35rem; align-items:center; margin-bottom:.4rem; font-size:{1.05*scale}rem; }}
+.st-key-viewer .vhead {{ flex-wrap:nowrap; margin:0; }}
+.st-key-viewer .vhead b {{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }}
+.st-key-viewer .vhead .pill, .st-key-viewer .vhead sup {{ flex-shrink:0; }}
+.st-key-viewer {{ gap:.55rem !important; }}
+.st-key-viewer [data-testid=stVerticalBlock] {{ gap:.55rem !important; }}
+.vfoot {{ color:var(--muted); font-size:.85em; margin:.35rem 0 .6rem; }}
+.passage .body {{ font-size:{1.15*scale}rem !important; line-height:1.65; }}
+/* quiet micro-motion on press */
+.stButton button, .stFormSubmitButton > button {{ transition:transform .18s cubic-bezier(.3,.7,.4,1.4), box-shadow .18s, border-color .18s; }}
+.stButton button:active, .stFormSubmitButton > button:active {{ transform:translateY(0) scale(.96); box-shadow:none; transition-duration:.06s; }}
+.stButton button [data-testid=stIconMaterial], .stFormSubmitButton > button [data-testid=stIconMaterial] {{ transition:transform .22s cubic-bezier(.3,.7,.4,1.6); }}
+.stButton button:hover [data-testid=stIconMaterial] {{ transform:scale(1.12); }}
+.stButton button:active [data-testid=stIconMaterial] {{ transform:scale(.82) rotate(-8deg); transition-duration:.06s; }}
+.lu {{ transition:transform .22s cubic-bezier(.3,.7,.4,1.6); }}
+.pill:hover .lu, .card h4:hover .lu, .viewer-h:hover .lu {{ transform:translateY(-1px) scale(1.12) rotate(-6deg); }}
+.pill:active .lu, .card h4:active .lu {{ transform:scale(.85); }}
+[data-testid=stRadioOption] > div > div:first-child {{ transition:transform .18s ease; }}
+[data-testid=stRadioOption]:active > div > div:first-child {{ transform:scale(.8); }}
+@media (prefers-reduced-motion: reduce) {{ .stApp * {{ transition:none !important; animation:none !important; }} }}
+[data-testid=stButtonGroup] button {{ background:var(--card) !important; color:var(--text) !important;
+        border:1.5px solid var(--border) !important; transition:transform .18s cubic-bezier(.3,.7,.4,1.4); }}
+[data-testid=stButtonGroup] button p {{ color:var(--text) !important; }}
+[data-testid=stButtonGroup] button[kind*=Active], [data-testid=stButtonGroup] button[aria-checked=true],
+[data-testid=stButtonGroup] button[aria-pressed=true] {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
+[data-testid=stButtonGroup] button[kind*=Active] p, [data-testid=stButtonGroup] button[aria-checked=true] p,
+[data-testid=stButtonGroup] button[aria-pressed=true] p {{ color:var(--onacc) !important; }}
+[data-testid=stButtonGroup] button:active {{ transform:scale(.96); }}
+.stButton button:disabled {{ opacity:.45; }}
+.docrow {{ display:grid; grid-template-columns:auto 1fr; column-gap:.45rem; padding:.4rem 0;
+        border-bottom:1px solid var(--border); min-width:0; }}
+.docrow .lu {{ grid-row:span 2; margin-top:.2rem; }}
+.docrow span {{ font-weight:600; min-width:0; overflow-wrap:anywhere; word-break:break-word; line-height:1.3; }}
+.docrow small {{ color:var(--muted); font-size:.8em; }}
+[data-testid=stDialog] [role=dialog] {{ background:var(--bg) !important; color:var(--text) !important; }}
+[data-testid=stDialog] [role=dialog] * {{ color:var(--text); }}
+[data-testid=stButtonGroup] [role=radiogroup], [data-testid=stButtonGroup] [role=group] {{ flex-wrap:wrap !important; overflow:visible !important; }}
+iframe {{ border-radius:var(--r); border:1.5px solid var(--border) !important; background:var(--panel); }}
+.stDialog {{ padding-top:10px !important; }}
+.stDialog > div {{ margin-top:0 !important; }}
+.stDialog [role=dialog] h2, .stDialog [role=dialog] [data-testid=stHeading] {{ font-size:1rem !important; margin:0 !important; padding:0 !important; }}
+.stDialog [role=dialog] {{ padding-top:.4rem !important; }}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -192,29 +243,27 @@ def online() -> bool:
 # ---------------------------------------------------------------- sidebar
 with st.sidebar:
     st.markdown(f"<div style='font-size:1.6rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem'>{icon('compass', 28)} Fieldbook</div>"
-                f"<div style='color:var(--muted);font-size:.85rem;margin-bottom:.6rem'>Polar Librarian · offline</div>", unsafe_allow_html=True)
-    net = "Wi-Fi on, not used" if online() else "no network"
-    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span><br>"
-                f"<span style='color:var(--muted);font-size:.82em'>Network: {net}</span>", unsafe_allow_html=True)
-    if fb.fake_mode():
-        st.caption("Test mode (FIELDBOOK_FAKE=1): word-matching stand-in, scores are not real.")
+, unsafe_allow_html=True)
+    st.markdown(f"<span class='pill ok'>{icon('wifi-off', 15)} Offline · local model</span>"
+                + ("<span class='pill bad' title='FIELDBOOK_FAKE=1: word-matching stand-in, scores are not real'>"
+                   "Test mode</span>" if fb.fake_mode() else ""), unsafe_allow_html=True)
 
     st.radio("Theme", list(THEMES), key="theme", horizontal=True)
-    big = st.toggle("Large text", value=False)
-    dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
+    with st.expander("Display"):
+        big = st.toggle("Large text", value=False)
+        dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
     safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
 
     with st.expander("Model"):
         model = st.selectbox("Model", fb.MODELS)
 
-    st.markdown(f"#### {icon('book-open', 18)} Library", unsafe_allow_html=True)
     docs = fb.loaded_docs()
-    if not docs:
-        st.caption("No PDFs in library/ yet.")
-    for i, d in enumerate(docs):
-        st.markdown(f"<div style='margin:.2rem 0'>{icon('file-text', 15)} <b>{html.escape(d['label'])}</b><br>"
-                    f"<span class='pill acc'>{icon('map-pin', 13)} {html.escape(d['tag'])}</span>"
-                    f"<span class='pill'>{d['pages']} pages</span></div>", unsafe_allow_html=True)
+    with st.expander(f"Library ({len(docs)} document{'' if len(docs) == 1 else 's'})", expanded=False):
+        if not docs:
+            st.caption("No PDFs in library/ yet.")
+        st.markdown("".join(f"<div class='docrow'>{icon('file-text', 14)} <span>{html.escape(d['label']).replace('_', '_<wbr>')}</span>"
+                            f"<small>{html.escape(d['tag'])} · {d['pages']} p</small></div>" for d in docs),
+                    unsafe_allow_html=True)
     with st.expander("Add PDFs to the library", expanded=not docs):
         st.caption("Drop PDFs here, or copy them into the library folder: Fieldbook indexes new files by itself.")
         ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,

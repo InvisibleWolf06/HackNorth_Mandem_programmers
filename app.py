@@ -448,12 +448,17 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
 .spine:nth-child(3n+2) {{ border-left-color:var(--sig); }} .spine:nth-child(3n) {{ border-left-color:#e0479e; }}
 .spine b {{ display:block; font-size:.88rem !important; font-weight:600 !important; }}
 .spine small {{ font-family:var(--mono) !important; font-size:.68rem; color:var(--muted) !important; }}
-[data-testid=stTabs] [role=tablist] {{ gap:.3rem; border-bottom:1px solid var(--border); }}
+[data-testid=stTabs] [role=tablist] {{ gap:.3rem; border-bottom:0 !important; }}
 [data-testid=stTabs] button[role=tab] {{ font-family:var(--mono) !important; text-transform:uppercase; letter-spacing:.14em; font-size:.75rem !important;
         padding:.55rem 1rem !important; color:var(--muted) !important; background:transparent !important; }}
 [data-testid=stTabs] button[role=tab] p {{ font-family:var(--mono) !important; font-size:.75rem !important; letter-spacing:.14em; }}
 [data-testid=stTabs] button[role=tab][aria-selected=true], [data-testid=stTabs] button[role=tab][aria-selected=true] p {{ color:var(--text) !important; }}
-[data-baseweb=tab-highlight] {{ background:linear-gradient(90deg, var(--sig), var(--ice)) !important; height:3px !important; }}
+[data-baseweb=tab-highlight] {{ display:none !important; }}
+[data-testid=stTabs] button[role=tab], [data-testid=stTabs] button[role=tab]:focus, [data-testid=stTabs] button[role=tab]:focus-visible {{
+  outline:none !important; box-shadow:none !important; border:0 !important; background:transparent !important; }}
+[data-testid=stTabs] [role=tablist] > div:not([data-testid=stTab]), [data-testid=stTabs] [role=tablist] > div:empty, [data-testid=stTab] div:empty {{ display:none !important; }}
+[data-testid=stTab], [data-testid=stTab]:focus, [data-testid=stTab]:focus-visible {{ outline:none !important; box-shadow:none !important; border:0 !important; }}
+[data-testid=stTab][aria-selected=true] {{ background:color-mix(in srgb, var(--text) 8%, transparent) !important; border-radius:999px !important; }}
 [data-baseweb=tab-border] {{ display:none !important; }}
 .stApp [data-testid=stTab] *:not([data-q1]):not([data-q2]):not([data-q3]) {{ font-family:var(--mono) !important; text-transform:uppercase;
         letter-spacing:.14em; font-size:.76rem !important; color:var(--muted) !important; }}
@@ -570,6 +575,8 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "@media (max-width:1150px) { [data-testid=stColumn]:has(.st-key-rail) { display:none !important; } }"
 
  "[data-testid=stBottomBlockContainer] { max-width:880px !important; margin:0 auto !important; }"
+ "[data-testid=stBottom] > div { background:linear-gradient(180deg, transparent, " + t['bg'] + " 38%) !important; padding-top:1.6rem; }"
+ ".greet { padding-top:.8rem !important; } .greet h3 { margin-bottom:.5rem !important; }"
 ) if t.get('nebula') else ""}
 {(
  "[data-testid=stMainBlockContainer] { background:linear-gradient(180deg, rgba(255,255,255,.78), rgba(255,255,255,.62)) !important;"
@@ -1112,7 +1119,7 @@ def gauge(label: str, value: str, cls: str = "", title: str = "") -> str:
 
 
 st.markdown(
-    f"<div class='topbar'><div class='brand'><span class='dots'><i></i><i></i><i></i></span>"
+    f"<div class='topbar'><div class='brand'>"
     f"{logo_html(48)}<div>"
     f"<b>Fieldbook</b><small>Polar field librarian · runs on this laptop</small></div></div>"
     f"<div class='gauges'>"

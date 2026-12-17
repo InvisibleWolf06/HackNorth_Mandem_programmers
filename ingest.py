@@ -138,8 +138,56 @@ def embed(texts):
     return fake_embed(texts) if FAKE else real_embed(["search_document: " + t for t in texts])
 
 
+CODE_EXT = {".c", ".h", ".cpp", ".cc", ".hpp", ".py", ".js", ".ts", ".java", ".go", ".rs", ".cs", ".sh", ".rb",
+            ".php", ".kt", ".swift", ".m", ".sql", ".html", ".css", ".json", ".yaml", ".yml", ".toml", ".ini"}
+TEXT_EXT = {".txt", ".md", ".csv", ".log", ".rst"}
+SUPPORTED = {".pdf"} | CODE_EXT | TEXT_EXT
+CODE_LINES, CODE_OVERLAP = 40, 8
+
+
+def is_code(name: str) -> bool:
+    return Path(name).suffix.lower() in CODE_EXT
+
+
+def library_files():
+    return {p.name: p for p in LIBRARY.iterdir() if p.is_file() and p.suffix.lower() in SUPPORTED} if LIBRARY.exists() else {}
+
+
+def read_text(path: Path):
+    """Code and text files: chunks of lines. 'page' is the first line number of the chunk, and each line
+    carries its number so answers can cite exact lines."""
+    raw = path.read_bytes().decode("utf-8", errors="replace")
+    lines = raw.splitlines()
+    out = []
+    if is_code(path.name):
+        step = CODE_LINES - CODE_OVERLAP
+        for start in range(0, max(1, len(lines)), step):
+            part = lines[start:start + CODE_LINES]
+            if not any(l.strip() for l in part):
+                continue
+            body = "\n".join(f"{start + k + 1}: {l}" for k, l in enumerate(part))
+            out.append((start + 1, f"File {path.name}, lines {start + 1}-{start + len(part)}:\n{body}"))
+            if start + CODE_LINES >= len(lines):
+                break
+    else:   # prose: paragraphs of about CHUNK_WORDS words, tagged with their first line
+        buf, first = [], 1
+        for i, line in enumerate(lines, start=1):
+            if not buf:
+                first = i
+            buf += line.split()
+            if len(buf) >= CHUNK_WORDS or (not line.strip() and len(buf) > CHUNK_WORDS // 2):
+                out.append((first, " ".join(buf)))
+                buf = buf[-OVERLAP_WORDS:] if len(buf) >= CHUNK_WORDS else []
+        if buf:
+            out.append((first, " ".join(buf)))
+    return out
+
+
 def label_for(name: str) -> str:
-    """Citation label: from DOC_NAMES, else made from the file name (new uploads work too)."""
+    """Citation label: from DOC_NAMES, else made from the file name (new uploads work too).
+    Code and text files keep their real file name, e.g. main.c."""
+    if Path(name).suffix.lower() != ".pdf":
+        return name
     return DOC_NAMES.get(name) or Path(name).stem.replace("_", " ").replace("-", " ").title()
 
 
@@ -163,7 +211,7 @@ def index_file(col, pdf: Path) -> int:
     """(Re)index one PDF. Returns the number of chunks, 0 if it has no text layer."""
     name = pdf.name
     label = label_for(name)
-    chunks = read_pdf(pdf)
+    chunks = read_pdf(pdf) if pdf.suffix.lower() == ".pdf" else read_text(pdf)
     if not chunks:
         return 0
     col.delete(where={"file": name})          # remove any old chunks of this file
@@ -175,7 +223,9 @@ def index_file(col, pdf: Path) -> int:
             ids=[f"{name}::{b + k}" for k in range(len(part))],
             documents=texts,
             embeddings=embed(texts),
-            metadatas=[{"file": name, "doc": label, "page": p, "region": region_for(name)} for p, _ in part],
+            metadatas=[{"file": name, "doc": label, "page": p, "region": region_for(name),
+                        "kind": "code" if is_code(name) else ("pdf" if name.lower().endswith(".pdf") else "text")}
+                       for p, _ in part],
         )
     return len(chunks)
 
@@ -189,7 +239,7 @@ def sync(only=None) -> list:
     Drops chunks of PDFs that were removed. Returns [(label, chunks)] for what was indexed."""
     col = open_collection()
     have = indexed_files(col)
-    on_disk = {p.name: p for p in LIBRARY.glob("*.pdf")}
+    on_disk = library_files()
     for gone in have - set(on_disk):
         col.delete(where={"file": gone})
     todo = [on_disk[n] for n in (only or sorted(set(on_disk) - have)) if n in on_disk]

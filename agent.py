@@ -13,6 +13,9 @@ Everything runs on the laptop: the translation uses the same local model.
 """
 from __future__ import annotations
 
+import os
+
+import config
 import re
 import time
 
@@ -79,7 +82,10 @@ def help_text() -> str:
             "rules, permits, field safety or the camp generator. I answer **only from the PDFs in the library**, "
             "cite the page for every sentence, and say *Not in the library* rather than guess.\n\n"
             "Try: *" + EXAMPLES[0] + "* You can also ask follow-ups like *and what about Antarctica?*, "
-            "speak your question with the mic, or ask in Hindi or Tamil.")
+            "speak your question with the mic, or ask in Spanish, French, Italian, Russian or Chinese.\n\n"
+            "**Your own files:** add a PDF or a code or text file (.c, .h, .py, .txt, .md…) with *Upload a file*. "
+            "Then ask *summarise this file*, *explain this code*, or any question about it; answers cite the page, "
+            "or the line for code.")
 
 
 def language_of(text: str) -> str | None:
@@ -210,17 +216,117 @@ def on_topic(question: str, model: str | None = None) -> bool:
     if DOMAIN.search(question) and not SMALLTALK.search(question):
         return True
     import answer
-    best = answer.evidence(answer.retrieve(question))
+    hits = answer.retrieve(question)
+    best = answer.evidence(hits)
     if best >= 0.78 and not SMALLTALK.search(question):
         return True
+    mine = user_docs()
+    if mine and any(h["doc"] in mine and h["score"] >= 0.62 for h in hits[:3]) and not SMALLTALK.search(question):
+        return True                                   # clearly about a file the user added
+    extra = (" They also hold these files the user added: " + ", ".join(sorted(mine)[:12]) + ".") if mine else ""
     try:
         verdict = _llm("A librarian holds only these documents: the Antarctic Treaty, the Madrid Protocol, the Svalbard "
                        "Treaty and Svalbard environmental law, polar field-safety manuals, visitor guidelines, polar bear "
-                       "and firearm guidance, and a Honda generator manual.\nQuestion: " + question +
+                       "and firearm guidance, and a Honda generator manual." + extra + "\nQuestion: " + question +
                        "\nCould these documents answer it? Reply with one word: yes or no.", model, num_predict=3)
     except Exception:  # noqa: BLE001  model down: let the evidence gate decide
         return True
     return verdict.strip().lower().startswith("y")
+
+
+FILE_TASK = re.compile(r"\b(summari[sz]e|summary|overview|tl;?dr|key points|main points|outline|explain|walk me through|"
+                       r"describe|what does (this|the|it)\b|what is (this|the) (file|code|document|pdf|program|script)|"
+                       r"how does (this|the|it) (file |code |program |script )?work|review|find (the )?bugs?|any bugs)\b", re.I)
+THIS_FILE = re.compile(r"\b(this|that|the|my|uploaded|new|last) (file|code|document|doc|pdf|program|script|source)\b|"
+                       r"\b(it|this)\b", re.I)
+VAGUE = re.compile(r"^\s*(what are the rules|rules|tell me (more|everything|something)|explain|info(rmation)?|details|"
+                   r"more|help me|what should i do|what do i need|anything else)\s*[?.!]*\s*$", re.I)
+
+
+def user_docs() -> set:
+    """Labels of documents and files the user added (not part of the shipped library)."""
+    return {d["label"] for d in fb.loaded_docs() if os.path.basename(d["file"]) not in fb.DOC_NAMES}
+
+
+def target_doc(message: str, focus: str | None) -> str | None:
+    """The document a message is about: one it names, else the one just added when it says 'this file'."""
+    low = message.lower()
+    for d in fb.loaded_docs():
+        name = d["label"]
+        stem = os.path.splitext(os.path.basename(d["file"]))[0].lower()
+        if name.lower() in low or (len(stem) >= 4 and re.search(r"\b" + re.escape(stem) + r"\b", low)):
+            return name
+    if focus and THIS_FILE.search(message):
+        return focus
+    # names a function, variable or word that only appears in a file the user added (add_reading, ALARM_TEMP…)
+    toks = {t.lower() for t in re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", message)}
+    if toks:
+        import answer
+        s = answer.store()
+        mine = user_docs()
+        best, hit = 0, None
+        for d in mine:
+            words = {w.lower() for m, t in zip(s["metas"], s["texts"]) if m["doc"] == d
+                     for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", t)}
+            score = sum(2 if "_" in t else 1 for t in toks & words if t not in _COMMON)
+            if score > best:
+                best, hit = score, d
+        if hit and (best >= 2 or hit == focus):
+            return hit
+    return None
+
+
+_COMMON = set("what does this that with from have will when where which there their about into your file code "
+              "line lines function value values most should could would make many much more some them they".split())
+
+
+def _is_code_doc(doc: str) -> bool:
+    import ingest
+    return ingest.is_code(doc)
+
+
+def doc_task(message: str, doc: str, model: str | None, step) -> dict:
+    """Summarise or explain a whole document or code file, with a citation on every sentence."""
+    import answer
+    s = answer.store()
+    rows = sorted(((m["page"], t, m) for m, t in zip(s["metas"], s["texts"]) if m["doc"] == doc), key=lambda r: r[0])
+    if not rows:
+        return chat(f"I can't find any readable text in **{doc}** yet. If you just added it, give it a few seconds.")
+    code = _is_code_doc(doc)
+    budget, used, picked = (2600 if code else 1500), 0, []
+    stride = max(1, len(rows) // 12) if not code else 1
+    for page, text, meta in rows[::stride]:
+        words = len(text.split())
+        if used + words > budget:
+            break
+        picked.append({"doc": doc, "page": page, "text": text, "file": meta["file"], "score": 1.0,
+                       "region": meta.get("region", "General")})
+        used += words
+    step(f"Reading {len(picked)} {'blocks of code' if code else 'passages'} from {doc}…")
+    context = "\n\n".join(f"Passage {i + 1} {answer.tag(h)}:\n{h['text']}" for i, h in enumerate(picked))
+    if code:
+        task = ("You are reviewing a source file. Using ONLY the code passages, answer the user's request. "
+                "Structure: one sentence on what the file does; then the main functions or parts as a short bulleted list, "
+                "each saying what it does; then how they fit together; then any bugs or risks you can see in the code "
+                "(only if you really see them). Mention function names in backticks. Each code line starts with its real line "
+                "number followed by a colon (for example '24:'); when you mention a line, use exactly that number. End every sentence or bullet with "
+                "the tag of the passage it comes from, copied exactly. Under 220 words.")
+    else:
+        task = ("Using ONLY the passages, answer the user's request about this document. Start with one sentence on what the "
+                "document is, then the key points as a short bulleted list. End every sentence or bullet with the tag of "
+                "the passage it comes from, copied exactly. Under 180 words.")
+    t0 = time.time()
+    text = _llm(f"{task}\n\nPassages:\n{context}\n\nUser request: {message}", model, num_predict=600)
+    t1 = time.time()
+    text = answer._clean_tags(text.strip(), picked)
+    if not re.search(r"\[[^\[\]]+, p\.\d+\]", text):
+        text = text.rstrip() + " " + answer.tag(picked[0])
+    r = {"answer": text, "refused": False, "hits": picked[:5], "best": 1.0, "confidence": "green", "conflict": None,
+         "citations": fb.citations(text), "safety": False, "engine": "answer.py",
+         "model": model or config.LLM_MODEL, "tokens": 0, "seconds": round(t1 - t0, 2), "gated": False,
+         "timing": {"retrieve": 0.0, "generate": round(t1 - t0, 2), "verify": round(time.time() - t1, 2)}}
+    return {"kind": "answer", "r": r, "searched": f"{'Explain' if code else 'Summarise'} {doc}", "notes":
+            [f"Read {len(picked)} of {len(rows)} {'code blocks' if code else 'passages'} of **{doc}**."], "lang": None}
 
 
 def is_follow_up(message: str, history: list) -> bool:
@@ -250,7 +356,8 @@ def say(text: str, lang: str | None, model: str | None) -> str:
 
 
 def respond(message: str, history: list | None = None, threshold: float | None = None,
-            model: str | None = None, safety: bool = True, on_step=None, answer_lang: str | None = None) -> dict:
+            model: str | None = None, safety: bool = True, on_step=None, answer_lang: str | None = None,
+            focus: str | None = None) -> dict:
     """One chat turn. history: earlier turns, each {"role": "user"|"assistant", "searched": str, ...}.
     on_step(text) is called as the agent moves on, so the UI can show live progress."""
     history = history or []
@@ -285,14 +392,25 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         english = english[:MAX_CHARS].rsplit(" ", 1)[0]
         notes.append("Your message was long, so I searched with its first part.")
 
-    fixed = fb.did_you_mean(english)
+    doc = target_doc(english, focus)
+    if doc and (FILE_TASK.search(english) or english.strip().lower() in (doc.lower(), f"{doc.lower()}?")):
+        return doc_task(english, doc, model, step)
+    if VAGUE.match(english) and not last_question(history):
+        return {"kind": "chat", "searched": None, "suggest": EXAMPLES[:4] if not focus else
+                [f"Summarise {focus}", f"What are the key points of {focus}?"] + EXAMPLES[:2],
+                "text": "Happy to help, but I need a little more to go on. What is it about: a place (Svalbard or "
+                        "Antarctica), a task (permits, samples, travel), a danger (frostbite, polar bears, crevasses), "
+                        "the generator" + (f", or the file you added (**{focus}**)" if focus else "") + "?"}
+
+    codey = bool(doc and _is_code_doc(doc)) or bool(re.search(r"\w[_.(]\w|\(\)|[{};]", english))
+    fixed = None if codey else fb.did_you_mean(english)
     if fixed:
         changes = [f"{a} → {b}" for a, b in zip(english.split(), fixed.split()) if a != b]
         notes.append("Spelling fixed: " + ", ".join(changes[:4]))
         english = fixed
 
     topic = None
-    if len(re.findall(r"[A-Za-z]+", english)) <= 2 and not english.rstrip().endswith("?"):
+    if not doc and not codey and len(re.findall(r"[A-Za-z]+", english)) <= 2 and not english.rstrip().endswith("?"):
         topic = english.strip(" .!")
         english = f"What are the key rules and safety steps for {topic}?"
         notes.append(f"Short topic, read as: *{english}*")
@@ -300,22 +418,23 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     searched = english
     prev = last_question(history)
     follow = bool(prev) and is_follow_up(english, history)
-    if OFFENSIVE.search(english) or (not follow and not on_topic(topic or english, model)):
+    if OFFENSIVE.search(english) or (not follow and not doc and not on_topic(topic or english, model)):
         step("Checking whether the library covers this…")
-        return {"kind": "chat", "searched": None, "offtopic": True, "text": say(POLITE_NO, reply_lang, model),
+        no = POLITE_NO if not user_docs() else POLITE_NO.replace("the camp generator.", "the camp generator, plus the files you added.")
+        return {"kind": "chat", "searched": None, "offtopic": True, "text": say(no, reply_lang, model),
                 "suggest": EXAMPLES[:3]}
     if follow:
         step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
         notes.append(f"Follow-up, read as: *{searched}*")
 
-    key = (searched.lower(), threshold, model, safety)
+    key = (searched.lower(), threshold, model, safety, doc)
     if key in _CACHE:
         r = dict(_CACHE[key], seconds=0.0, cached=True)
     else:
         step(f"Searching {len(fb.loaded_docs())} documents, checking the evidence, writing a cited answer…")
         t0 = time.time()
-        r = fb.ask(searched, threshold=threshold, model=model, safety=safety)
+        r = fb.ask(searched, threshold=threshold, model=model, safety=safety, only_doc=doc if doc in user_docs() else None)
         r["seconds"] = round(time.time() - t0, 2)
         _CACHE[key] = r
 
@@ -326,9 +445,10 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                          f"I didn't recognise *{topic}*. Try asking a full question, or tap one of these:")}
     if r["refused"] and r.get("gated"):    # nothing in the library is close: a polite, specific no, without sources
         return {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
-                "text": "Sorry, I couldn't find that in the library, so I won't guess. I only answer from the polar "
-                        "documents on this laptop. Try asking about Antarctic or Svalbard rules, permits, field safety "
-                        "or the generator."}
+                "text": say("Sorry, I couldn't find that in the library, so I won't guess. I only answer from the "
+                            "documents and files on this laptop. Try asking about Antarctic or Svalbard rules, permits, "
+                            "field safety or the generator" + (", or about a file you added." if user_docs() else "."),
+                            reply_lang, model)}
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if reply_lang in EXPERIMENTAL and not r["refused"] and lang != reply_lang:
         notes.append(f"Answers in {reply_lang} need the optional multilingual model (not installed yet), "

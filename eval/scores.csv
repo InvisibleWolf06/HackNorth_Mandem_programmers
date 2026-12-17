@@ -31,3 +31,7 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-17 21:19,pro UI round,real,23/25,5/5,4.85,10.22,0
 2026-12-17 22:38,off-topic guard + glossy UI,real,23/25,5/5,1.76,6.29,0
 2026-12-17 22:45,languages + day/night,real,23/25,5/5,1.33,4.15,0
+2026-12-17 22:59,files + code + precision,real,23/25,5/5,1.79,7.44,0
+2026-12-17 23:27,capped length,real,22/25,5/5,1.6,5.52,0
+2026-12-17 23:28,"capped length, no penalty",real,22/25,5/5,1.22,3.43,0
+2026-12-17 23:28,"precision rule, no example",real,23/25,5/5,1.46,6.11,0

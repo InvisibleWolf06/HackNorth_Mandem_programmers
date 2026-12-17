@@ -150,3 +150,27 @@ The two known misses: the Svalbard naval-base question (cites the Environmental 
 - `sourcesync.py` + `sources.json`: online sync from source links
 - `eval.py`, `eval/questions.csv`, `sweep.py`: the measurements
 - `sources.md`: where every document came from and its licence
+
+
+## Your own files: PDFs, code and text
+
+Fieldbook also reads files you add: PDFs, code (.c, .h, .cpp, .py, .js, .java and more) and text (.txt, .md, .csv).
+Use **📎** on the left, or *Upload a PDF, code or text file* under the conversation. A sample is in `samples/sensor_logger.c`.
+
+1. Upload `samples/sensor_logger.c`. Fieldbook indexes it in seconds and offers *Explain sensor_logger.c*, *Are there any bugs…?*
+2. Ask **"explain this code"**: a structured walkthrough of the functions, each cited to its lines.
+3. Ask **"Are there any bugs in add_reading?"**: it finds the `count > MAX_READINGS` off-by-one on line 24.
+   Click the source: the right panel shows the code with the cited lines highlighted.
+4. Ask **"what is the capital of France?"**: still the polite refusal. Files you add widen what it knows, not what it will guess.
+
+## The icons on the left
+
+| Icon | What it does |
+|---|---|
+| ✚ | Start a new conversation |
+| 📚 | List every document and file in the library |
+| 📎 | Open the upload box (PDF, code or text) |
+| 🛡️ / ⚠️ | Safety first on / off (warnings in a red box at the top) |
+| ? | What Fieldbook can do |
+
+Below them, **Today** lists your questions: click one to reopen its sources. The icons hide while the settings sidebar is open, because the sidebar has the same controls.

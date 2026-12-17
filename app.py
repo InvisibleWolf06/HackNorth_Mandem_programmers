@@ -515,6 +515,26 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "[data-testid=stChatInput] > div { background:transparent !important; }"
  ".stButton button { border-radius:12px !important; }"
  "section[data-testid=stSidebar] { background:rgba(12,10,20,.85) !important; }"
+ ".codeview { background:#0d0b16; border:1px solid rgba(255,255,255,.1); border-radius:14px; padding:.6rem 0; max-height:520px;"
+ " overflow:auto; font-family:var(--mono) !important; font-size:.8rem; line-height:1.55; }"
+ ".codeview .cl { display:flex; gap:.9rem; padding:0 .9rem; white-space:pre; color:#e6e1ff; }"
+ ".codeview .cl i { font-style:normal; color:#6f6890; min-width:2.2rem; text-align:right; user-select:none; }"
+ ".codeview .cl code { background:none !important; color:inherit !important; padding:0 !important; font-size:inherit !important; }"
+ ".stApp .codeview .cl *:not([data-q1]):not([data-q2]):not([data-q3]), .stApp .codeview .cl:not([data-q1]) { font-family:ui-monospace, 'Cascadia Mono', Consolas, monospace !important; font-size:.78rem !important; }"
+ ".codeview .cl.hit { background:rgba(244,114,182,.13); box-shadow:inset 3px 0 0 #f472b6; }"
+ ".st-key-railicons { display:flex; flex-direction:column; align-items:center; gap:.5rem; }"
+ ".st-key-railicons .stButton button { width:42px !important; height:42px !important; min-height:0 !important; padding:0 !important;"
+ " border-radius:50% !important; background:rgba(255,255,255,.05) !important; border:1px solid rgba(255,255,255,.12) !important; }"
+ ".st-key-railicons .stButton button:hover { background:radial-gradient(circle at 30% 30%, rgba(244,114,182,.5), rgba(124,58,237,.35)) !important;"
+ " border-color:rgba(244,114,182,.6) !important; }"
+ ".st-key-railicons .stButton button p { font-size:1rem !important; }"
+ ".greet h1 { font-size:clamp(1.35rem, 2.1vw, 2.3rem) !important; white-space:normal; }"
+ ".greet h3 { font-size:clamp(1.1rem, 1.7vw, 2rem) !important; }"
+ ".greet { padding:1.6rem .5rem .6rem !important; } .orb { transform:scale(.85); margin-bottom:.6rem !important; }"
+ "[data-testid=stMainBlockContainer] { padding-bottom:9rem !important; }"
+ ".stApp:has(section[data-testid=stSidebar][data-collapsed=false]) [data-testid=stColumn]:has(.st-key-rail) { display:none !important; }"
+ "@media (max-width:1150px) { [data-testid=stColumn]:has(.st-key-rail) { display:none !important; } }"
+
  "[data-testid=stBottomBlockContainer] { max-width:880px !important; margin:0 auto !important; }"
 ) if t.get('nebula') else ""}
 {(
@@ -532,6 +552,7 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "sup.cite { color:#be185d !important; border-color:rgba(190,24,93,.45) !important; }"
  ".qlog small, .doc-h small, .insp-h { color:#7c3aed !important; } .doc-h .pg { color:#db2777 !important; }"
  "section[data-testid=stSidebar] { background:rgba(255,255,255,.88) !important; }"
+ ".st-key-railicons .stButton button { background:rgba(255,255,255,.8) !important; border-color:rgba(124,58,237,.18) !important; }"
 ) if t.get('light') else ""}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
@@ -560,6 +581,12 @@ def online() -> bool:
         return False
 
 
+def loc(doc: str, page) -> str:
+    """'p.5' for a PDF page, 'line 41' for a code or text file."""
+    return f"line {page}" if "." in doc and os.path.splitext(doc)[1].lower() not in ("", ".pdf") and fb.doc_file(doc) \
+        and fb.is_text_file(fb.doc_file(doc)) else f"p.{page}"
+
+
 def upload_pdfs(ups) -> None:
     """Saves and indexes uploaded PDFs right away; the chat then offers questions written from each one."""
     for u in ups:
@@ -585,7 +612,8 @@ with st.sidebar:
     with st.expander("Display"):
         big = st.toggle("Large text", value=False)
         dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
-    safety = st.toggle("Safety first", value=True, help="Puts warnings in a red box at the top of the answer.")
+    SS.setdefault("safety_on", True)
+    safety = st.toggle("Safety first", key="safety_on", help="Puts warnings in a red box at the top of the answer.")
     LANGS = {"Same as my question": None, "English (US · UK · Australia · India)": "English",
              "Español (Argentina · Chile)": "Spanish", "Русский (Russia)": "Russian", "中文 普通话 (China)": "Chinese",
              "Français (France)": "French", "Italiano (Italy)": "Italian", "हिन्दी (India)": "Hindi"}
@@ -602,9 +630,10 @@ with st.sidebar:
         st.markdown("".join(f"<div class='docrow'>{icon('file-text', 14)} <span>{html.escape(d['label']).replace('_', '_<wbr>')}</span>"
                             f"<small>{html.escape(d['tag'])} · {d['pages']} p</small></div>" for d in docs),
                     unsafe_allow_html=True)
-    with st.expander("Add PDFs to the library", expanded=not docs):
-        st.caption("Drop PDFs here, or copy them into the library folder: Fieldbook indexes new files by itself.")
-        ups = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
+    with st.expander("Add files to the library", expanded=not docs):
+        st.caption("Drop PDFs, code (.c, .h, .py…) or text files (.txt, .md) here, or copy them into the library "
+                   "folder: Fieldbook indexes new files by itself.")
+        ups = st.file_uploader("PDF, code or text files", type=fb.UPLOAD_TYPES, accept_multiple_files=True,
                                key=f"up{SS.get('up_n', 0)}", label_visibility="collapsed")
         if ups:
             upload_pdfs(ups)
@@ -651,12 +680,19 @@ if not fb.fake_mode() and time.time() - SS.get("last_sync", 0) > 20:
         SS.setdefault("notices", []).append(f"Could not index new PDFs: {e}")
 for note in SS.pop("notices", []):
     st.toast(note)
-for label in SS.pop("new_docs", []):      # a PDF just arrived: offer questions written from it
-    with st.spinner(f"Reading {label} and writing questions it can answer…"):
-        try:
-            qs = agent.questions_for(label, model=model)
-        except Exception:  # noqa: BLE001
-            qs = []
+for label in SS.pop("new_docs", []):      # a file just arrived: offer questions written from it
+    SS.focus = label                        # "this file" now means this one
+    f_path = fb.doc_file(label) or ""
+    if fb.is_text_file(f_path):
+        kind = "code" if agent._is_code_doc(label) else "text file"
+        qs = ([f"Explain {label}", f"Are there any bugs in {label}?", f"What are the main functions in {label}?"]
+              if kind == "code" else [f"Summarise {label}", f"What are the key points of {label}?"])
+    else:
+        with st.spinner(f"Reading {label} and writing questions it can answer…"):
+            try:
+                qs = [f"Summarise {label}"] + agent.questions_for(label, model=model)
+            except Exception:  # noqa: BLE001
+                qs = [f"Summarise {label}"]
     n = sum(1 for d in fb.loaded_docs() if d["label"] == label)
     SS.chat.append({"role": "assistant", "res": {"kind": "chat", "suggest": qs, "doc": label,
         "text": (f"**{label}** is now in the library and searchable. "
@@ -737,7 +773,7 @@ def agent_steps(res: dict) -> list[tuple]:
                       None, "ok"))
         return steps
     top = r["hits"][0] if r["hits"] else None
-    where = f" Top match: {html.escape(top['doc'])}, p.{top['page']} ({top['score']:.2f})." if top else ""
+    where = f" Top match: {html.escape(top['doc'])}, {loc(top['doc'], top['page'])} ({top['score']:.2f})." if top else ""
     steps.append(("search", "Retrieved evidence",
                   f"Searched {st_['passages'] or 'all'} passages in {ndocs} documents with {html.escape(st_['embed'])}.{where}",
                   tm.get("retrieve"), "ok"))
@@ -810,7 +846,7 @@ def show_answer(res: dict, t: int) -> None:
     if r["refused"]:
         best_ = float(r['best'] or 0)
         if best_ >= threshold:      # evidence was strong enough, but the pages don't state an answer
-            near = list(dict.fromkeys(f"{h['doc']}, p.{h['page']}" for h in r["hits"][:3]))
+            near = list(dict.fromkeys(f"{h['doc']}, {loc(h['doc'], h['page'])}" for h in r["hits"][:3]))
             why = (f"Some pages looked related (best match {best_:.2f}), but none of them actually answers this, "
                    f"so I won't guess. Open the closest pages on the right, or ask it a different way.")
             label = "Closest pages"
@@ -869,7 +905,7 @@ def show_answer(res: dict, t: int) -> None:
     cols = st.columns(min(3, len(srcs)) or 1)
     for i, s_ in enumerate(srcs, 1):
         sel = SS.get("insp") == (t, i)
-        cols[(i - 1) % len(cols)].button(f"{i} · {s_['doc']}, p.{s_['page']}", key=f"src{t}_{i}", width="stretch",
+        cols[(i - 1) % len(cols)].button(f"{i} · {s_['doc']}, {loc(s_['doc'], s_['page'])}", key=f"src{t}_{i}", width="stretch",
                                           type="primary" if sel else "secondary", on_click=inspect, args=(t, i))
 
     a1, a2 = st.columns([1, 3])
@@ -938,9 +974,10 @@ def show_document() -> None:
     pages = next((d["pages"] for d in fb.loaded_docs() if d["label"] == s_["doc"]), None)
     off = SS.get("insp_off", 0)
     page = max(1, (s_["page"] if isinstance(s_["page"], int) else 1) + off)
-    st.markdown(f"<div class='doc-h'><small>Source {i} of {len(srcs)} · {html.escape(fb.doc_tag(s_['doc']))}</small>"
+    is_txt = fb.is_text_file(fb.doc_file(s_["doc"]) or s_.get("file") or "x.pdf")
+    st.markdown(f"<div class='doc-h'><small>Source {i} of {len(srcs)} · {'Code / text file' if is_txt else html.escape(fb.doc_tag(s_['doc']))}</small>"
                 f"<b>{html.escape(s_['doc'])}</b>"
-                f"<span class='pg'>PAGE {page}{f' / {pages}' if pages else ''}"
+                f"<span class='pg'>{'LINE' if is_txt else 'PAGE'} {s_['page'] + off * 30 if is_txt else page}{f' / {pages}' if pages else ''}"
                 f"{' · CITED' if off == 0 else ''} · MATCH {float(s_.get('score') or 0):.2f}</span></div>",
                 unsafe_allow_html=True)
     if len(srcs) > 1:
@@ -949,6 +986,27 @@ def show_document() -> None:
             sc[j - 1].button(f"Source {j}", key=f"is{t}_{j}", width="stretch",
                              type="primary" if j == i else "secondary", on_click=inspect, args=(t, j))
     if not isinstance(s_["page"], int):
+        return
+    f_ = fb.doc_file(s_["doc"]) or s_.get("file") or ""
+    if f_ and fb.is_text_file(f_):            # code or text: show the lines, cited ones highlighted
+        line = max(1, s_["page"] + off * 30)
+        v = fb.code_view(f_, line)
+        if not v:
+            st.info("This file is not available any more.")
+            return
+        rows = "".join(f"<div class='cl{' hit' if (n in v['cited'] and off == 0) else ''}'><i>{n}</i>"
+                       f"<code>{html.escape(txt) or '&nbsp;'}</code></div>" for n, txt in v["lines"])
+        st.markdown(f"<div class='codeview'>{rows}</div>", unsafe_allow_html=True)
+        n1, n2, n3 = st.columns(3)
+        if n1.button("‹ Earlier lines", key="ipv", width="stretch", disabled=line <= 1):
+            SS.insp_off = off - 1
+            st.rerun()
+        if n2.button("Cited lines", key="icp", width="stretch", disabled=off == 0):
+            SS.insp_off = 0
+            st.rerun()
+        if n3.button("Later lines ›", key="inx", width="stretch", disabled=v["end"] >= v["total"]):
+            SS.insp_off = off + 1
+            st.rerun()
         return
     png = page_png(s_.get("file") or "", page, s_.get("text", "") if off == 0 else "")
     if png:
@@ -1041,10 +1099,30 @@ if not S_["ollama"] and not fb.fake_mode():
 rail, left, right = st.columns([0.62, 1.55, 1.1], gap="medium")
 with rail:
     with st.container(key="rail"):
-        st.markdown(f"<div class='icons'><span class='on'>{icon('message-square', 17)}</span>"
-                    f"<span>{icon('book-open', 17)}</span><span>{icon('list-checks', 17)}</span>"
-                    f"<span>{icon('shield-check', 17)}</span><span>{icon('database', 17)}</span></div>",
-                    unsafe_allow_html=True)
+        def new_chat() -> None:
+            SS.chat, SS.insp, SS.insp_off = [], None, 0
+
+        def show_library() -> None:
+            SS.chat.append({"role": "assistant", "res": agent.chat(agent.library_text())})
+
+        def open_upload() -> None:
+            SS.open_upload = True
+
+        def flip_safety() -> None:
+            SS.safety_on = not SS.get("safety_on", True)
+            SS.setdefault("notices", []).append("Safety first is " + ("on" if SS.safety_on else "off") + ".")
+
+        def show_help() -> None:
+            SS.chat.append({"role": "assistant", "res": agent.chat(agent.help_text())})
+        with st.container(key="railicons"):
+            for key_, ico_, tip_, fn_ in (("ri_new", "✚", "New conversation", new_chat),
+                                          ("ri_lib", "📚", "What's in the library", show_library),
+                                          ("ri_up", "📎", "Upload a PDF, code or text file", open_upload),
+                                          ("ri_safe", "🛡️" if SS.get("safety_on", True) else "⚠️",
+                                           "Safety first: " + ("on" if SS.get("safety_on", True) else "off") + " (tap to switch)",
+                                           flip_safety),
+                                          ("ri_help", "?", "What can Fieldbook do?", show_help)):
+                st.button(ico_, key=key_, help=tip_, on_click=fn_)
         asked = [(t, x) for t, x in enumerate(SS.chat) if x["role"] == "user"]
         st.markdown("<div class='rail'><div class='rh'>Today</div></div>", unsafe_allow_html=True)
         if not asked:
@@ -1055,7 +1133,7 @@ with rail:
                 st.button(x["text"][:42], key=f"h{t}", width="stretch", type="primary" if sel else "secondary",
                           on_click=inspect, args=(t + 1, 1), help=x["text"])
         st.markdown("<div class='rail'><div class='rh'>Library</div></div>", unsafe_allow_html=True)
-        st.caption(f"{len(fb.loaded_docs())} documents · open the sidebar (») to add or remove PDFs")
+        st.caption(f"{len(fb.loaded_docs())} documents" + (f" · now reading **{SS.focus}**" if SS.get("focus") else ""))
 
 with right:
     with st.container(key="inspector", border=True, height=720):
@@ -1104,10 +1182,10 @@ with left:
                   show_answer(turn["res"], t)
       tail = st.container()
 
-      with st.expander("Upload a PDF to the library"):
-          st.caption("It's indexed in seconds, and I'll suggest questions it can answer. "
-                     "PDFs copied into the library folder are picked up by themselves too.")
-          ups2 = st.file_uploader("PDF files", type=["pdf"], accept_multiple_files=True,
+      with st.expander("Upload a PDF, code or text file", expanded=SS.pop("open_upload", False)):
+          st.caption("PDFs, code (.c, .h, .cpp, .py, .js, .java…) and text (.txt, .md, .csv). It's indexed in seconds; "
+                     "then ask *summarise this file*, *explain this code*, or anything about it.")
+          ups2 = st.file_uploader("PDF, code or text files", type=fb.UPLOAD_TYPES, accept_multiple_files=True,
                                   key=f"upm{SS.get('up_n', 0)}", label_visibility="collapsed")
           if ups2:
               upload_pdfs(ups2)
@@ -1133,7 +1211,7 @@ if question is not None:
                 box.write(text)
             try:
                 res = agent.respond(question, history, threshold=threshold, model=model, safety=safety,
-                                    on_step=on_step, answer_lang=answer_lang)
+                                    on_step=on_step, answer_lang=answer_lang, focus=SS.get("focus"))
                 box.update(label="Done", state="complete", expanded=False)
             except Exception as e:  # noqa: BLE001  never leave the user with a stack trace
                 box.update(label="Something went wrong", state="error")

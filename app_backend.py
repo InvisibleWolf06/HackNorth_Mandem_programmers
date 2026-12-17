@@ -82,7 +82,22 @@ def doc_file(label: str) -> str | None:
     for f, name in DOC_NAMES.items():
         if name == label:
             return os.path.join(LIBRARY, f)
+    if os.path.isfile(os.path.join(LIBRARY, label)):        # code and text files are labelled by file name
+        return os.path.join(LIBRARY, label)
     return None
+
+
+def code_view(file: str, line: int, snippet: str = "", before: int = 6, after: int = 34) -> dict | None:
+    """Lines around a cited line of a code or text file, for the viewer. Marks the lines the passage covers."""
+    try:
+        lines = open(file, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return None
+    line = max(1, int(line or 1))
+    start, end = max(1, line - before), min(len(lines), line + after)
+    cited = set(range(line, min(len(lines), line + 39) + 1))
+    return {"start": start, "end": end, "total": len(lines), "cited": cited,
+            "lines": [(n, lines[n - 1]) for n in range(start, end + 1)]}
 
 
 # ---------------------------------------------------------------- stand-in engine
@@ -152,7 +167,7 @@ def _best_snippet(text: str, q: set[str], size: int = 60) -> str:
 
 
 # ---------------------------------------------------------------- real engine
-def _call_real(question: str, threshold: float, model: str | None, safety: bool) -> dict:
+def _call_real(question: str, threshold: float, model: str | None, safety: bool, only_doc: str | None = None) -> dict:
     import answer as engine  # Shreyas
     if config is not None:
         config.GATE_THRESHOLD = threshold
@@ -164,7 +179,7 @@ def _call_real(question: str, threshold: float, model: str | None, safety: bool)
     params = inspect.signature(fn).parameters
     kwargs = {}
     for name, value in (("threshold", threshold), ("gate_threshold", threshold),
-                        ("model", model), ("safety", safety), ("safety_first", safety)):
+                        ("model", model), ("safety", safety), ("safety_first", safety), ("only_doc", only_doc)):
         if name in params and value is not None:
             kwargs[name] = value
     return fn(question, **kwargs)
@@ -197,7 +212,7 @@ def _normalise(r) -> dict:
 
 # ---------------------------------------------------------------- public API
 def ask(question: str, threshold: float | None = None, model: str | None = None,
-        safety: bool = False) -> dict:
+        safety: bool = False, only_doc: str | None = None) -> dict:
     """Returns answer, refused, hits, best, confidence, conflict, citations, seconds, engine."""
     threshold = DEFAULT_THRESHOLD if threshold is None else threshold
     t0 = time.time()
@@ -206,7 +221,7 @@ def ask(question: str, threshold: float | None = None, model: str | None = None,
         r = _fake_answer(question, min(threshold, 0.5))
     else:
         try:
-            r = _call_real(question, threshold, model, safety)
+            r = _call_real(question, threshold, model, safety, only_doc)
             engine = "answer.py"
         except ImportError:
             r = _fake_answer(question, min(threshold, 0.5))
@@ -308,8 +323,16 @@ def doc_tag(label: str) -> str:
 def loaded_docs() -> list[dict]:
     """Every PDF in library/, with its label, tag and page count."""
     out = []
-    for path in sorted(glob.glob(os.path.join(LIBRARY, "*.pdf"))):
+    for path in _lib_files():
         label = _label(os.path.basename(path))
+        if is_text_file(path):
+            try:
+                n = len(open(path, encoding="utf-8", errors="replace").read().splitlines())
+            except OSError:
+                n = 0
+            out.append({"file": path, "label": label, "pages": n, "lines": n,
+                        "tag": "Code" if os.path.splitext(path)[1].lower() not in (".txt", ".md", ".csv", ".log", ".rst") else "Text"})
+            continue
         pages = sum(1 for p in _load_pages() if p["file"] == path)
         out.append({"file": path, "label": label, "tag": doc_tag(label), "pages": pages})
     return out
@@ -379,13 +402,33 @@ def _forget_index() -> None:
         pass
 
 
+UPLOAD_TYPES = ["pdf", "c", "h", "cpp", "cc", "hpp", "py", "js", "ts", "java", "go", "rs", "cs", "sh", "rb", "php",
+                "kt", "swift", "sql", "html", "css", "json", "yaml", "yml", "toml", "ini", "txt", "md", "csv", "log", "rst"]
+
+
+def _lib_files() -> list[str]:
+    import ingest
+    return sorted(str(p) for p in ingest.library_files().values())
+
+
+def is_text_file(path: str) -> bool:
+    return not str(path).lower().endswith(".pdf")
+
+
 def add_pdf(name: str, data: bytes) -> tuple[str, str]:
-    """Saves an uploaded PDF into library/ and indexes it straight away. Returns (path, message)."""
+    """Saves an uploaded PDF, code or text file into library/ and indexes it straight away. Returns (path, message)."""
     base = re.sub(r"[^A-Za-z0-9_.-]+", "_", os.path.basename(name)).strip("._") or "document.pdf"
-    if not base.lower().endswith(".pdf"):
+    ext = os.path.splitext(base)[1].lower().lstrip(".")
+    if ext not in UPLOAD_TYPES:
         base += ".pdf"
-    if not data.startswith(b"%PDF"):
+        ext = "pdf"
+    if ext == "pdf" and not data.startswith(b"%PDF"):
         raise ValueError(f"{name} is not a PDF file.")
+    if ext != "pdf":
+        if b"\x00" in data[:4096]:
+            raise ValueError(f"{name} looks like a binary file, not text or code.")
+        if len(data) > 2_000_000:
+            raise ValueError(f"{name} is over 2 MB; upload a smaller text or code file.")
     os.makedirs(LIBRARY, exist_ok=True)
     path = os.path.join(LIBRARY, base)
     with open(path, "wb") as f:
@@ -393,7 +436,7 @@ def add_pdf(name: str, data: bytes) -> tuple[str, str]:
     done = sync_library([base])
     if done and done[0][1]:
         return path, f"Added {done[0][0]}: {done[0][1]} passages indexed."
-    return path, f"Saved {base}, but it has no text layer (a scan?), so it cannot be searched."
+    return path, f"Saved {base}, but it has no readable text (a scan or an empty file?), so it cannot be searched."
 
 
 def sync_library(only: list[str] | None = None) -> list[tuple[str, int]]:
@@ -408,7 +451,7 @@ def sync_library(only: list[str] | None = None) -> list[tuple[str, int]]:
         import answer
         if answer._store is not None:
             have = {m["file"] for m in answer._store["metas"]}
-            gone = have != {os.path.basename(p) for p in glob.glob(os.path.join(LIBRARY, "*.pdf"))}
+            gone = have != {os.path.basename(p) for p in _lib_files()}
     except Exception:  # noqa: BLE001
         pass
     if done or gone:

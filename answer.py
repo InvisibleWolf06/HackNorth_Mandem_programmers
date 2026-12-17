@@ -17,7 +17,8 @@ import config
 from llm_backend import ollama
 
 SYSTEM = (
-    "You are Fieldbook, an assistant for polar field teams. Answer ONLY from the numbered passages below. "
+    "You are Fieldbook, an offline assistant for polar field teams. Answer ONLY from the numbered passages below. "
+    "Some passages may be code or text files the user added; for code, name the functions and explain what the lines do. "
     "End every sentence with the source tag of the passage it comes from, copied exactly, "
     "for example [Antarctic Treaty 1959, p.3]. Never invent a tag or a page. "
     "Start with the direct answer: for a yes/no question say yes or no; otherwise give the rule or the steps. "
@@ -28,6 +29,9 @@ SYSTEM = (
     "answer for each place separately, each with its own tag; never merge them into one rule. "
     "If the passages are about the topic but do not state the rule asked for, say so plainly and give what they do say; "
     "never infer or invent a rule. "
+    "Be precise: never make a rule broader than the passage. If it only applies in some cases (near wildlife, without a "
+    "permit, above a limit), say exactly that case instead of a flat yes or no. Quote numbers (distances, limits, "
+    "temperatures) exactly as written. "
     "Only if none of the passages is about the question, reply exactly: Not in the library. "
     "Keep the answer under 120 words."
 )
@@ -258,13 +262,24 @@ def attribute(text, passages, min_overlap=3):
     return "\n".join(out)
 
 
-def answer(question, model=None, threshold=None, use_gate=True):
+def retrieve_in(question, doc, k=None):
+    """Like retrieve, but only passages of one document (a file the user is asking about)."""
+    k = k or config.TOP_K
+    s = store()
+    cos = s["emb"] @ _embed_query(expand(question))
+    idx = [int(i) for i in np.argsort(-cos) if s["metas"][int(i)]["doc"] == doc][:k]
+    return [dict(s["metas"][i], text=s["texts"][i], score=round(float(cos[i]), 3)) for i in idx]
+
+
+def answer(question, model=None, threshold=None, use_gate=True, only_doc=None):
     t0 = time.time()
     model = model or config.LLM_MODEL
     threshold = config.GATE_THRESHOLD if threshold is None else threshold
     if threshold < 0:            # eval.py --no-gate passes -1: no refusal gate at all
         use_gate = False
-    hits = retrieve(question)
+    hits = retrieve_in(question, only_doc) if only_doc else retrieve(question)
+    if only_doc and hits:          # the user named this file: answer from it, the gate is not about topic here
+        use_gate = use_gate and hits[0]["score"] < 0.35
     t_ret = time.time()
     best = evidence(hits)
     out = {"question": question, "hits": hits, "best": best, "safety": is_safety(question),
@@ -282,7 +297,7 @@ def answer(question, model=None, threshold=None, use_gate=True):
     if out["safety"]:
         user += "\nThis is a safety question: list the manual's emergency steps first, as a numbered list, in order."
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
-    opts = {"num_ctx": config.NUM_CTX, "temperature": config.TEMPERATURE}
+    opts = {"num_ctx": config.NUM_CTX, "temperature": config.TEMPERATURE, "num_predict": 420}
     try:
         resp = ollama.chat(model=model, messages=msgs, options=opts)
     except Exception as e:  # noqa: BLE001  model not pulled -> fall back instead of crashing the UI

@@ -10,7 +10,7 @@ Fieldbook is a private research agent for polar field teams. It answers only fro
    ```powershell
    ollama list
    ```
-   You should see `qwen2.5:3b`, `nomic-embed-text` and `gemma3:4b` (gemma is only used for Hindi, Tamil and Telugu answers).
+   You should see `qwen2.5:3b` and `nomic-embed-text`. (Optional, later: `ollama pull gemma3:4b` lets it answer *in* Hindi, Tamil and Telugu; restart the app after.)
 2. **Start the app** from the project folder:
    ```powershell
    cd C:\Users\param\Downloads\HackNorth_Mandem_programmers
@@ -66,8 +66,8 @@ A message appears: *‹Document› is now in the library…* with suggested ques
 
 ### Step 7: Indian languages (45 s)
 Type: `क्या अंटार्कटिका में खनन की अनुमति है?` (Is mining allowed in Antarctica?)
-**"It reads Hindi, Tamil and Telugu, searches in English, and answers in the question's language with the same citations."**
-Point at the *Translated from Hindi* note, the Hindi answer card, and **English original** underneath (that's the text the citations were checked against).
+**"It reads Hindi, Tamil and Telugu, shows how it understood the question, and answers with the same page citations."**
+Point at the *Translated from Hindi* note. Without the optional `gemma3:4b` model the answer comes back in English (the small 3B model's Hindi isn't reliable enough to show). With it installed, the answer appears in the question's language, with the **English original** underneath.
 
 ### Step 8: Sync when a link appears (30 s)
 Turn Wi-Fi back on and click anywhere in the app (or **Library → Check source links for updates** in the sidebar).
@@ -132,7 +132,7 @@ The two known misses: the Svalbard naval-base question (cites the Environmental 
 
 **Why Qwen2.5 3B?** It fits the RTX 3050's 4 GB of VRAM, runs fully on the GPU, and was the most accurate small model we tried for cited answers.
 
-**What about Hindi, Tamil and Telugu?** The 3B model's Indian-language output was unreadable, so a second local model (Gemma 3 4B) translates the question in and the answer out, with citation markers protected so they come back unchanged. The English original is always shown for checking.
+**What about Hindi, Tamil and Telugu?** Questions in those scripts are detected and translated to English locally before searching. The 3B model's Indian-language writing was unreliable, so it answers in English by default; installing a second local model (`ollama pull gemma3:4b`) switches on answers in the question's language, with citation markers protected so they come back unchanged.
 
 **What happens if the treaties change?** When the laptop gets a connection it checks the source links, downloads changed PDFs, keeps the old copy in `library/_previous/`, and re-indexes only those files.
 

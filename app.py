@@ -16,7 +16,7 @@ from ui_icons import icon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEMO = os.environ.get("FIELDBOOK_DEMO", "") == "1"  # shows the refusal-gate slider
-st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", layout="wide")
+st.set_page_config(page_title="Fieldbook · Polar Librarian", page_icon="🧭", layout="wide", initial_sidebar_state="collapsed")
 
 # ---------------------------------------------------------------- themes
 THEMES = {  # high-contrast palettes
@@ -24,11 +24,11 @@ THEMES = {  # high-contrast palettes
               "accent": "#2f5f9e", "border": "#c7d1dc", "g": "#e6ebf1, #c9d5e3 40%, #dbe3ee 65%, #c3cfde", "b1": "rgba(130,160,205,.55)", "b2": "rgba(120,170,185,.45)", "b3": "rgba(170,180,210,.50)", "b4": "rgba(110,140,190,.45)", "bo": ".7", "sig": "#d9531e", "ice": "#1d5fa8", "topo": "rgba(40,70,110,.08)", "ok": "#0a7a32", "warn": "#b00020", "onacc": "#ffffff",
               "refbg": "#4b525c", "reftx": "#ffffff", "refbd": "#9aa1ab", "safbg": "#b00020", "saftx": "#ffffff",
               "jurbg": "#ffe14d", "jurtx": "#1a1400", "jurbd": "#c9a800"},
-    "Night": {"bg": "#070b18", "panel": "#0d1428", "card": "#111a33", "text": "#eef1ff", "muted": "#a2abd0",
-              "accent": "#3ee6c4", "border": "#26305a", "g": "#05070f, #0a1330 35%, #131a45 60%, #070b18",
-              "b1": "rgba(62,230,196,.38)", "b2": "rgba(139,92,246,.40)", "b3": "rgba(224,71,158,.28)", "b4": "rgba(92,242,160,.30)",
-              "bo": "1", "sig": "#3ee6c4", "ice": "#b794ff", "topo": "rgba(160,180,255,.05)", "aurora": "1",
-              "ok": "#5cf2a0", "warn": "#ff6b8b", "onacc": "#04121a",
+    "Night": {"bg": "#07060c", "panel": "#100d1a", "card": "#151121", "text": "#f6f3ff", "muted": "#aca5c6",
+              "accent": "#c084fc", "border": "#2a2340", "g": "#050409, #0b0814 40%, #120c22 70%, #07060c",
+              "b1": "rgba(124,58,237,.55)", "b2": "rgba(219,39,119,.45)", "b3": "rgba(244,114,182,.35)", "b4": "rgba(91,33,182,.45)",
+              "bo": "1", "sig": "#f472b6", "ice": "#a78bfa", "topo": "rgba(255,255,255,0)", "nebula": "1",
+              "ok": "#6ee7b7", "warn": "#fb7185", "onacc": "#14051f",
               "refbg": "#2a2f37", "reftx": "#e8ebef", "refbd": "#6b7380", "safbg": "#8f0018", "saftx": "#ffffff",
               "jurbg": "#3a3200", "jurtx": "#ffe680", "jurbd": "#bfa300"},
     "Red":   {"bg": "#000000", "panel": "#0d0000", "card": "#140202", "text": "#ff4d4d", "muted": "#d93636",
@@ -442,6 +442,75 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
 [data-baseweb=tab] p, [data-baseweb=tab] div {{ font-family:var(--mono) !important; text-transform:uppercase; letter-spacing:.14em;
         font-size:.76rem !important; color:var(--muted) !important; }}
 [data-baseweb=tab][aria-selected=true] p, [data-baseweb=tab][aria-selected=true] div {{ color:var(--text) !important; font-weight:700 !important; }}
+{(
+ ".stApp::before { background:radial-gradient(70% 60% at 15% 95%, rgba(124,58,237,.35), transparent 70%),"
+ "radial-gradient(50% 40% at 90% 10%, rgba(219,39,119,.18), transparent 70%), linear-gradient(180deg," + t['g'] + ") !important;"
+ " animation:none !important; inset:0 !important; }"
+ ".stApp::after { inset:-10% -30% !important; opacity:1 !important; filter:blur(38px) !important;"
+ " background:linear-gradient(162deg, transparent 38%, rgba(91,33,182,.0) 40%, rgba(124,58,237,.55) 46%,"
+ " rgba(192,38,211,.8) 50%, rgba(244,114,182,.95) 53%, rgba(255,226,245,.85) 54.5%, rgba(244,114,182,.6) 56%,"
+ " rgba(124,58,237,.25) 61%, transparent 68%) !important;"
+ " animation:ribbon 14s ease-in-out infinite alternate !important; }"
+ "@keyframes ribbon { 0% { transform:translate3d(-6%,6%,0) rotate(-4deg) scaleY(1); }"
+ " 50% { transform:translate3d(4%,-3%,0) rotate(5deg) scaleY(1.25); }"
+ " 100% { transform:translate3d(8%,4%,0) rotate(-2deg) scaleY(.9); } }"
+ "[data-testid=stMainBlockContainer] { background:linear-gradient(180deg, rgba(18,14,30,.55), rgba(10,8,18,.42)) !important;"
+ " border:1px solid rgba(255,255,255,.10); border-radius:28px; margin:1.1rem 1.4rem 6rem !important; width:auto !important;"
+ " box-shadow:0 40px 120px -40px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06); padding-top:1rem !important; }"
+ ".topbar { border:1px solid rgba(255,255,255,.1) !important; border-image:none !important; border-radius:999px !important;"
+ " background:rgba(255,255,255,.035) !important; padding:.45rem .6rem .45rem .8rem !important; }"
+ ".topbar .brand .mark { width:34px; height:34px; border-radius:50% !important;"
+ " background:conic-gradient(from 0deg,#a78bfa,#f472b6,#c084fc,#a78bfa) !important; }"
+ ".topbar .brand b { font-size:1.05rem !important; letter-spacing:.02em !important; background:none !important; color:#fff !important; }"
+ ".gauge { border-left:0 !important; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08) !important;"
+ " border-radius:999px; padding:.18rem .8rem !important; margin-left:.35rem; min-width:0 !important; }"
+ ".gauge small { display:inline !important; margin-right:.35rem; } .gauge b { display:inline-flex !important; font-size:.78rem !important; }"
+ ".dots { display:inline-flex; gap:6px; margin-right:.9rem; } .dots i { width:11px; height:11px; border-radius:50%; display:block; }"
+ ".dots i:nth-child(1) { background:#ff5f57; } .dots i:nth-child(2) { background:#febc2e; } .dots i:nth-child(3) { background:#28c840; }"
+ ".greet { text-align:center; padding:2.6rem 1rem 1rem; }"
+ ".orb { width:120px; height:62px; margin:0 auto 1.2rem; position:relative; }"
+ ".orb i { position:absolute; inset:0; border-radius:50%; border:9px solid transparent;"
+ " background:conic-gradient(from var(--a,0deg), #a78bfa, #f472b6, #67e8f9, #c084fc, #a78bfa) border-box;"
+ " -webkit-mask:linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;"
+ " filter:drop-shadow(0 0 18px rgba(244,114,182,.55)); animation:orb 6s linear infinite; }"
+ ".orb i:nth-child(1) { width:62px; } .orb i:nth-child(2) { left:58px; width:62px; animation-direction:reverse; }"
+ "@keyframes orb { to { transform:rotate(360deg); } }"
+ ".greet h1 { font-size:2.3rem !important; font-weight:500 !important; margin:0 !important; letter-spacing:-.02em; color:#fff !important; }"
+ ".greet h1 b { font-weight:700 !important; }"
+ ".greet h3 { font-size:2rem !important; font-weight:400 !important; margin:.1rem 0 .8rem !important; color:#b9b3d6 !important; }"
+ ".greet p { color:var(--muted) !important; max-width:38rem; margin:0 auto !important; font-size:.95rem !important; }"
+ "[class*=st-key-chips] [data-testid=stButtonGroup] > div, [class*=st-key-chips] [data-testid=stButtonGroup] { display:flex !important; justify-content:center !important; flex-wrap:wrap; gap:.45rem; }"
+ "[class*=st-key-chips] button { border-radius:999px !important; background:rgba(255,255,255,.05) !important;"
+ " border:1px solid rgba(255,255,255,.14) !important; padding:.38rem 1rem !important; }"
+ "[class*=st-key-chips] button:hover { border-color:#f472b6 !important; background:rgba(244,114,182,.1) !important; box-shadow:0 0 22px -8px #f472b6; }"
+ "[class*=st-key-chips] button p { font-size:.84rem !important; color:#ece8ff !important; }"
+ "[data-testid=stPills] [data-testid=stButtonGroup], [data-testid=stPills] div[role=radiogroup], [data-testid=stPills] > div { justify-content:center !important; }"
+ "[data-testid=stPills] button { border-radius:999px !important; background:rgba(255,255,255,.04) !important;"
+ " border:1px solid rgba(255,255,255,.12) !important; padding:.35rem .9rem !important; }"
+ "[data-testid=stPills] button:hover { border-color:#f472b6 !important; background:rgba(244,114,182,.08) !important; }"
+ "[data-testid=stPills] button p { font-size:.82rem !important; color:#e9e5ff !important; }"
+ ".rail { padding:.4rem .2rem; } .rail .rh { font-family:var(--mono) !important; font-size:.66rem; letter-spacing:.16em;"
+ " text-transform:uppercase; color:var(--muted) !important; margin:.9rem 0 .35rem .3rem; }"
+ ".st-key-rail .stButton button { border:0 !important; border-left:0 !important; background:transparent !important; padding:.32rem .5rem !important;"
+ " border-radius:10px !important; min-height:0 !important; }"
+ ".st-key-rail .stButton button p { font-size:.82rem !important; color:#d9d4f2 !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }"
+ ".st-key-rail .stButton button:hover, .st-key-rail .stButton button[kind=primary] { background:rgba(255,255,255,.06) !important; box-shadow:none !important; }"
+ ".icons { display:flex; flex-direction:column; gap:.55rem; align-items:center; padding:.6rem 0; }"
+ ".icons span { width:38px; height:38px; display:grid; place-items:center; border-radius:50%; color:#d9d4f2 !important;"
+ " border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.04); }"
+ ".icons span.on { background:radial-gradient(circle at 30% 30%, rgba(244,114,182,.5), rgba(124,58,237,.35)); border-color:rgba(244,114,182,.5); }"
+ ".st-key-inspector { background:rgba(255,255,255,.03) !important; border:1px solid rgba(255,255,255,.09) !important; border-radius:20px !important; }"
+ ".card.answer { border-left:0 !important; box-shadow:none !important; background:rgba(255,255,255,.035) !important;"
+ " border:1px solid rgba(255,255,255,.08) !important; border-radius:16px !important; }"
+ "sup.cite { color:#f9a8d4 !important; border-color:rgba(249,168,212,.6) !important; border-radius:6px !important; }"
+ ".qlog small, .doc-h small, .insp-h { color:#c4b5fd !important; } .doc-h .pg { color:#f9a8d4 !important; }"
+ "[data-testid=stChatInput] { border-radius:999px !important; border:1px solid rgba(255,255,255,.14) !important; border-top:1px solid rgba(255,255,255,.14) !important;"
+ " background:rgba(20,16,32,.9) !important; box-shadow:0 0 60px -18px rgba(244,114,182,.55) !important; }"
+ "[data-testid=stChatInput] > div { background:transparent !important; }"
+ ".stButton button { border-radius:12px !important; }"
+ "section[data-testid=stSidebar] { background:rgba(12,10,20,.85) !important; }"
+ "[data-testid=stBottomBlockContainer] { max-width:880px !important; margin:0 auto !important; }"
+) if t.get('nebula') else ""}
 #dimmer {{ position:fixed; inset:0; background:#000; opacity:{dim}; pointer-events:none; z-index:999999; }}
 </style><div id="dimmer"></div>""", unsafe_allow_html=True)
 
@@ -924,8 +993,9 @@ def gauge(label: str, value: str, cls: str = "", title: str = "") -> str:
 
 
 st.markdown(
-    f"<div class='topbar'><div class='brand'><div class='mark'>{icon('compass', 26)}</div><div>"
-    f"<b>FIELDBOOK</b><small>Polar field librarian · runs on this laptop</small></div></div>"
+    f"<div class='topbar'><div class='brand'><span class='dots'><i></i><i></i><i></i></span>"
+    f"<div class='mark'>{icon('compass', 20)}</div><div>"
+    f"<b>Fieldbook</b><small>Polar field librarian · runs on this laptop</small></div></div>"
     f"<div class='gauges'>"
     + gauge("Model", f"<i class='led'></i>{html.escape(S_['model'])}", live)
     + gauge("Compute", proc)
@@ -941,7 +1011,25 @@ if not S_["ollama"] and not fb.fake_mode():
     st.error("The local model isn't running. Start the **Ollama** app, then ask again.")
 
 # ---------------------------------------------------------------- conversation + inspector
-left, right = st.columns([1.35, 1], gap="large")
+rail, left, right = st.columns([0.62, 1.55, 1.1], gap="medium")
+with rail:
+    with st.container(key="rail"):
+        st.markdown(f"<div class='icons'><span class='on'>{icon('message-square', 17)}</span>"
+                    f"<span>{icon('book-open', 17)}</span><span>{icon('list-checks', 17)}</span>"
+                    f"<span>{icon('shield-check', 17)}</span><span>{icon('database', 17)}</span></div>",
+                    unsafe_allow_html=True)
+        asked = [(t, x) for t, x in enumerate(SS.chat) if x["role"] == "user"]
+        st.markdown("<div class='rail'><div class='rh'>Today</div></div>", unsafe_allow_html=True)
+        if not asked:
+            st.caption("Your questions will appear here.")
+        for t, x in reversed(asked[-12:]):
+            if t + 1 < len(SS.chat):
+                sel = (SS.get("insp") or (None,))[0] == t + 1
+                st.button(x["text"][:42], key=f"h{t}", width="stretch", type="primary" if sel else "secondary",
+                          on_click=inspect, args=(t + 1, 1), help=x["text"])
+        st.markdown("<div class='rail'><div class='rh'>Library</div></div>", unsafe_allow_html=True)
+        st.caption(f"{len(fb.loaded_docs())} documents · open the sidebar (») to add or remove PDFs")
+
 with right:
     with st.container(key="inspector", border=True, height=720):
         show_document()
@@ -957,16 +1045,25 @@ with left:
               SS.chat, SS.insp = [], None
               st.rerun()
       else:
+          hr_ = time.localtime().tm_hour
+          part = "morning" if 5 <= hr_ < 12 else ("afternoon" if hr_ < 17 else "evening")
           st.markdown(
-              f"<div class='hero'><div class='kicker'>Field log · {time.strftime('%d %b %Y').upper()} · 13 sources on board</div>"
-              f"<h2>Ask the rulebook,<br><span>not the internet.</span></h2>"
-              f"<p>Treaties, Svalbard law, field-safety manuals and the generator manual, searched on this laptop. "
-              f"Every sentence comes with its page. If the library doesn't say it, Fieldbook says <b>Not in the library</b>.</p>"
-              f"<div class='caps'><span><em>01</em>Page-cited answers</span><span><em>02</em>Refuses when unsure</span>"
-              f"<span><em>03</em>Svalbard ≠ Antarctica</span><span><em>04</em>हिन्दी · தமிழ் · తెలుగు</span>"
-              f"<span><em>05</em>Voice in, voice out</span></div></div>", unsafe_allow_html=True)
-          st.markdown("<div class='section-label'>Start with a field question</div>", unsafe_allow_html=True)
-          show_examples("ex")
+              f"<div class='greet'><div class='orb'><i></i><i></i></div>"
+              f"<h1>Good {part}, <b>field team</b>,</h1><h3>what do you need to know today?</h3>"
+              f"<p>I answer only from the {len(fb.loaded_docs())} polar documents on this laptop, with a page for every "
+              f"sentence. If they don't cover it, I'll say so.</p></div>", unsafe_allow_html=True)
+          chips = {"🪨 Rock samples": agent.EXAMPLES[0], "🧊 Frostbite": agent.EXAMPLES[1],
+                   "🐻‍❄️ Polar bears": agent.EXAMPLES[2], "⛏️ Mining": agent.EXAMPLES[3]}
+          chips["⚡ Generator won't start"] = agent.EXAMPLES[4]
+          chips["🧗 Crossing crevasses"] = agent.EXAMPLES[5]
+
+          def chip_pick() -> None:
+              v = SS.get(f"chips{SS.get('chip_n', 0)}")
+              if v:
+                  SS.pending = chips[v]
+                  SS.chip_n = SS.get("chip_n", 0) + 1
+          st.pills("Try", list(chips), key=f"chips{SS.get('chip_n', 0)}", on_change=chip_pick,
+                   label_visibility="collapsed")
 
       qn = 0
       for t, turn in enumerate(SS.chat):

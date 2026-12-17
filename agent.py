@@ -163,11 +163,47 @@ def suggestions(topic: str) -> list[str]:
             f"What safety steps does the manual give for {t}?", f"What should I do if something goes wrong with {t}?"]
 
 
+OFFENSIVE = re.compile(r"\b(idiot|stupid|dumb|moron|fool|ugly|shut up|hate you|loser|bitch|bastard|fuck\w*|shit\w*|"
+                       r"porn|sex\w*|kill (him|her|them|you)|chutiya|pagal|bewakoof)\b", re.I)
+SMALLTALK = re.compile(r"\b(joke|funny|weather today|your name|how are you|love me|girlfriend|boyfriend|cricket|movie|"
+                       r"song|recipe|stock|bitcoin|homework|capital of|prime minister|president of|who won)\b", re.I)
+POLITE_NO = ("Sorry, that isn't something I can answer. I only answer questions about the polar documents in this "
+             "library: Antarctic and Svalbard rules, permits, field safety, expeditions and the camp generator.")
+DOMAIN = re.compile(r"\b(antarctic\w*|arctic|svalbard|spitsbergen|polar|treaty|protocol|permit\w*|expedition\w*|field\w*|"
+                    r"glacier\w*|crevasse\w*|ice|snow\w*|frostbite|hypotherm\w*|whiteout|bear\w*|seal\w*|penguin\w*|"
+                    r"wildlife|rock\w*|sample\w*|mining|mineral\w*|waste|camp\w*|tent\w*|generator\w*|honda|fuel|"
+                    r"engine|oil|spark|choke|firearm\w*|rifle\w*|flare\w*|boat\w*|sledge\w*|snowmobile\w*|helicopter|"
+                    r"station|base|research|scientist\w*|visitor\w*|tourist\w*|environment\w*|safety|emergency|"
+                    r"injur\w*|first aid|cold|weather|storm|blizzard|radio)\b", re.I)
+
+
+def on_topic(question: str, model: str | None = None) -> bool:
+    """Is this about the library at all? Cheap checks first, then a one-word answer from the local model."""
+    if OFFENSIVE.search(question):
+        return False
+    if DOMAIN.search(question) and not SMALLTALK.search(question):
+        return True
+    import answer
+    best = answer.evidence(answer.retrieve(question))
+    if best >= 0.78 and not SMALLTALK.search(question):
+        return True
+    try:
+        verdict = _llm("A librarian holds only these documents: the Antarctic Treaty, the Madrid Protocol, the Svalbard "
+                       "Treaty and Svalbard environmental law, polar field-safety manuals, visitor guidelines, polar bear "
+                       "and firearm guidance, and a Honda generator manual.\nQuestion: " + question +
+                       "\nCould these documents answer it? Reply with one word: yes or no.", model, num_predict=3)
+    except Exception:  # noqa: BLE001  model down: let the evidence gate decide
+        return True
+    return verdict.strip().lower().startswith("y")
+
+
 def is_follow_up(message: str, history: list) -> bool:
     if not history:
         return False
     words = re.findall(r"\w+", message)
-    return bool(FOLLOW.match(message)) or (len(words) <= 6 and bool(PRONOUN.search(message))) or len(words) <= 3
+    # Only an explicit follow-up cue counts ("and in Antarctica?", "what about it?"). A short message on its own is
+    # NOT a follow-up: "is ashu idiot" must never be rewritten into the previous polar question.
+    return bool(FOLLOW.match(message)) or (len(words) <= 8 and bool(PRONOUN.search(message)))
 
 
 def last_question(history: list) -> str | None:
@@ -226,7 +262,11 @@ def respond(message: str, history: list | None = None, threshold: float | None =
 
     searched = english
     prev = last_question(history)
-    if prev and is_follow_up(english, history):
+    follow = bool(prev) and is_follow_up(english, history)
+    if OFFENSIVE.search(english) or (not follow and not on_topic(topic or english, model)):
+        step("Checking whether the library covers this…")
+        return {"kind": "chat", "searched": None, "offtopic": True, "text": POLITE_NO, "suggest": EXAMPLES[:3]}
+    if follow:
         step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
         notes.append(f"Follow-up, read as: *{searched}*")
@@ -246,6 +286,11 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                 "text": (f"I couldn't find a clear answer for just *{topic}*. What would you like to know about it?"
                          if known(topic) else
                          f"I didn't recognise *{topic}*. Try asking a full question, or tap one of these:")}
+    if r["refused"] and r.get("gated"):    # nothing in the library is close: a polite, specific no, without sources
+        return {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
+                "text": "Sorry, I couldn't find that in the library, so I won't guess. I only answer from the polar "
+                        "documents on this laptop. Try asking about Antarctic or Svalbard rules, permits, field safety "
+                        "or the generator."}
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if lang and not r["refused"] and lang not in EXPERIMENTAL:
         try:

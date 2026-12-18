@@ -92,6 +92,45 @@ def chunk_words(words, size=CHUNK_WORDS, overlap=OVERLAP_WORDS):
             break
 
 
+# A heading that starts a legal article: "ARTICLE 11", or "Article 9." / "Article I" right after a sentence ends.
+# Cross-references inside a sentence ("as set out in Article 1") are not headings and are left alone.
+ARTICLE_RE = re.compile(r"(?=\bARTICLE\s+(?:\d+|[IVXL]+)\b)|(?<=[.:;]\s)(?=Article\s+(?:\d+|[IVXL]+)\b)")
+MIN_PART = 12      # a fragment shorter than this (a bare heading) joins its neighbour
+
+_EN = set("the of and to in is that for be by with shall any or which this are as on not".split())
+_FOREIGN = set("le la les des du et dans aux pour sur une est par qui ne der die das und zu ist nicht mit".split())
+
+
+def foreign_page(text: str) -> bool:
+    """A page in French or German (e.g. the parallel French text of a bilingual treaty). Searching it only
+    duplicates the English text and pushes other passages out, so it is left out of the index."""
+    w = re.findall(r"[a-zà-ÿ]+", text.lower())
+    if len(w) < 40:
+        return False
+    en = sum(x in _EN for x in w) / len(w)
+    fo = sum(x in _FOREIGN for x in w) / len(w)
+    return fo > 0.10 and fo > en
+
+
+def split_articles(words: list[str]) -> list[list[str]]:
+    """Cut a page of a treaty or law at its article headings, so each passage holds one article: a short
+    rule (e.g. "no naval base") is then not drowned out by the other articles sharing its page."""
+    text = " ".join(words)
+    parts = [p.split() for p in ARTICLE_RE.split(text) if p.strip()]
+    if len(parts) < 2:
+        return [words]
+    out: list[list[str]] = []
+    for p in parts:
+        if out and len(out[-1]) < MIN_PART:
+            out[-1] += p
+        else:
+            out.append(p)
+    if len(out) > 1 and len(out[-1]) < MIN_PART:
+        last = out.pop()
+        out[-1] += last
+    return out
+
+
 def read_pdf(path: Path):
     """Return a list of (page_number, chunk_text). Pages count from 1,
     the same number the PDF viewer shows."""
@@ -99,15 +138,16 @@ def read_pdf(path: Path):
     with pymupdf.open(path) as doc:
         pages = [clean(p.get_text("text")) for p in doc]
     for i, text in enumerate(pages, start=1):
-        if len(text) < 30:          # blank or picture-only page
+        if len(text) < 30 or foreign_page(text):     # blank, picture-only or a parallel-translation page
             continue
         words = text.split()
         if len(words) < SHORT_PAGE and i < len(pages):
             # short page (manual steps often run over a page break): add the start of the next page,
             # the citation still points at this page
             words += pages[i].split()[:SHORT_PAGE]
-        for chunk in chunk_words(words):
-            out.append((i, chunk))
+        for part in split_articles(words):
+            for chunk in chunk_words(part):
+                out.append((i, chunk))
     return out
 
 
@@ -133,9 +173,13 @@ def real_embed(texts):
         return [ollama.embeddings(model=EMBED_MODEL, prompt=t)["embedding"] for t in texts]
 
 
-def embed(texts):
-    # nomic-embed-text wants a task prefix; answer.py uses "search_query: " for questions
-    return fake_embed(texts) if FAKE else real_embed(["search_document: " + t for t in texts])
+def embed(texts, title: str | None = None):
+    """nomic-embed-text wants a task prefix; answer.py uses "search_query: " for questions.
+    Each passage is embedded with its document's title in front (a "contextual chunk header"): many passages never
+    name their subject ("the territories specified in Article 1"), so the title tells the search what they're about.
+    The stored text, which the model reads and quotes, stays unchanged."""
+    head = (title + ". ") if title else ""
+    return fake_embed(texts) if FAKE else real_embed(["search_document: " + head + t for t in texts])
 
 
 CODE_EXT = {".c", ".h", ".cpp", ".cc", ".hpp", ".py", ".js", ".ts", ".java", ".go", ".rs", ".cs", ".sh", ".rb",
@@ -222,7 +266,7 @@ def index_file(col, pdf: Path) -> int:
         col.add(
             ids=[f"{name}::{b + k}" for k in range(len(part))],
             documents=texts,
-            embeddings=embed(texts),
+            embeddings=embed(texts, label),
             metadatas=[{"file": name, "doc": label, "page": p, "region": region_for(name),
                         "kind": "code" if is_code(name) else ("pdf" if name.lower().endswith(".pdf") else "text")}
                        for p, _ in part],

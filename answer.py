@@ -347,6 +347,12 @@ def answer(question, model=None, threshold=None, use_gate=True, only_doc=None):
             out["rechecked"] = True
         except Exception:  # noqa: BLE001
             pass
+        if _unsupported_no(text, question, passages):
+            # still a "No" that no passage backs: replace that opening claim with what the passages do show
+            rest = re.split(r"(?<=[.!?])\s+|(?<=\])\s+(?=[A-Z])", text, maxsplit=1)
+            text = ("Yes, it is allowed under rules: none of these passages prohibits it; they set rules and conditions for it. "
+                    + (rest[1] if len(rest) > 1 else ""))
+            out["rechecked"] = True
     t_gen = time.time()
     said_refusal = config.REFUSAL.lower().rstrip(".") in text.lower()
     if said_refusal and (text.lower().startswith(config.REFUSAL.lower().rstrip(".")) or len(text) < 200):

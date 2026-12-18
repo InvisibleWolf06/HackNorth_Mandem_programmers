@@ -44,3 +44,4 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-18 10:45,mining synonym + web answer cleanup,real,25/25,5/5,2.87,12.28,0
 2026-12-18 10:56,page-break articles + no-without-ban check,real,25/25,5/5,3.18,8.92,0
 2026-12-18 11:02,page-break articles + no-without-ban check (yes/no only),real,25/25,5/5,2.86,8.29,0
+2026-12-18 11:06,unbacked No replaced,real,25/25,5/5,3.09,9.53,0

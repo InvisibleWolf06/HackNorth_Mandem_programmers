@@ -33,11 +33,11 @@ HOWRU = re.compile(r"^\s*(how are you|how r u|how('?s| is) it going|how do you d
 OFFLINE_Q = re.compile(r"\b(do you|does it|does this|does fieldbook) (need|use|require) (the )?(internet|wifi|wi-fi|network|cloud|connection)\b|"
                        r"\b(are|is) (you|it|this) (online|offline|private|local)\b|\bwhere (is|does) my data\b|"
                        r"\bwhat model\b|\bwhich (model|llm|ai)\b|\bwho (made|built|created|developed) (you|this|fieldbook)\b", re.I)
-HELP = re.compile(r"\b(what (can|do|could|should) (you|i) (do|ask|use you for)|what are you (for|good at|able to do)|"
-                  r"what do you (do|know)|what(?: is|'s| s|s) (this|that|fieldbook|this app|this tool|this thing)|"
-                  r"^\s*(help|help me|i need help|menu|start|commands)\s*[?!.]*$|how (do|does|can) (this|it|fieldbook|you) (work|help)|how (do|can|should) i (use|start)|"
+HELP = re.compile(r"\b(what (can|do|could|should) (you|i) (do|ask)(?: here| with you| with this| with fieldbook| for me)?(?=\s*[?!.]*$)|what can i use you for|what are you (for|good at|able to do)|"
+                  r"what do you (do|know)(?=\s*[?!.]*$)|what(?: is|'s| s|s) (this|that|fieldbook|this app|this tool|this thing)|"
+                  r"^\s*(help|help me|i need help|menu|start|commands)\s*[?!.]*$|how (do|does|can) (this|it|fieldbook|you) (work|help)|how (do|can|should) i (use|start)(?: (?:this|it|fieldbook|you|the app|this app|here))?(?=\s*[?!.]*$)|"
                   r"who are you|what are you|what is your (job|purpose|name)|tell me about (yourself|you|fieldbook)|"
-                  r"your (features|capabilities|abilities)|capabilities|features|instructions|how to use|getting started|"
+                  r"your (features|capabilities|abilities)|^\s*(capabilities|features|instructions|how to use( this| it| fieldbook)?)(?=\s*[?!.]*$)|getting started|"
                   r"introduce yourself|what can i ask)\b", re.I)
 LIBRARY = re.compile(r"\b(what|which) (documents|docs|pdfs|files|sources|books)\b|\bwhat('?s| is) in (the|your) library\b|"
                      r"\blist (the )?(documents|library|sources)\b", re.I)
@@ -424,6 +424,24 @@ def sharpen(question: str, r: dict, model: str | None = None) -> str:
     return q if len(q.split()) >= 4 and q.lower() != question.lower() else ""
 
 
+def _on_topic(question: str, hits: list, threshold: float) -> bool:
+    """Do the pages a rephrased search found still match the ORIGINAL question as well as the gate requires?
+    Stops a retry from drifting to a different question ('Wi-Fi password at Troll' -> 'what is the Svalbard Treaty')."""
+    try:
+        import numpy as np
+        import answer as A
+        s = A.store()
+        if "_row" not in s:
+            s["_row"] = {t: i for i, t in enumerate(s["texts"])}
+        rows = [s["_row"][h["text"]] for h in hits[:4] if h.get("text") in s["_row"]]
+        if not rows:
+            return False
+        q = A._embed_query(A.expand(question))
+        return float(np.max(s["emb"][rows] @ q)) >= threshold
+    except Exception:  # noqa: BLE001  can't check: don't trust the retry
+        return False
+
+
 def _weak(r: dict, threshold: float) -> str:
     """Observe: why this result isn't good enough yet ('' if it is)."""
     best = float(r.get("best") or 0)
@@ -471,12 +489,16 @@ def run_tasks(question: str, threshold: float | None, model: str | None, safety:
                               None, "bad"))
                 break
             r2 = fb.ask(q2, threshold=threshold, model=model, safety=safety, only_doc=only_doc)
-            better = (r["refused"] and not r2["refused"]) or \
-                     (not r2["refused"] and len(r2["citations"]) > len(r["citations"]))
+            better = ((r["refused"] and not r2["refused"]) or
+                      (not r2["refused"] and len(r2["citations"]) > len(r["citations"])))
+            drifted = better and not _on_topic(q, r2.get("hits") or [], th)
+            better = better and not drifted
             trace.append(("refresh-cw", f"{tag}Observed: {why} → retried",
                           f"Rephrased as <i>{q2}</i> → best match {float(r2['best'] or 0):.2f}"
                           + (", refused" if r2["refused"] else f", {len(r2['citations'])} citations")
-                          + (". Kept the new answer." if better else ". The first result stays."),
+                          + (". Kept the new answer." if better else
+                             ". Those pages don't match the original question, so the first result stays." if drifted
+                             else ". The first result stays."),
                           round(time.time() - t2, 2), "ok" if better else "bad"))
             if better:
                 r = r2

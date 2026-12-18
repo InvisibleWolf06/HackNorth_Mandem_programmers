@@ -688,9 +688,13 @@ with st.sidebar:
                                   "labelled as web answers. Offline: documents only. Switches by itself.")
     LANGS = {"Same as my question": None, "English (US · UK · Australia · India)": "English",
              "Español (Argentina · Chile)": "Spanish", "Русский (Russia)": "Russian", "中文 普通话 (China)": "Chinese",
-             "Français (France)": "French", "Italiano (Italy)": "Italian", "हिन्दी (India)": "Hindi"}
+             "Français (France)": "French", "Italiano (Italy)": "Italian",
+             ("हिन्दी (India)" if "Hindi" not in agent.EXPERIMENTAL else "हिन्दी (India) · English for now"): "Hindi"}
     answer_lang = LANGS[st.selectbox("Answer language", list(LANGS), key="answer_lang",
                                      help="Ask in any of these languages. 'Same as my question' replies in the language you typed.")]
+    if answer_lang in agent.EXPERIMENTAL:
+        st.caption(f"{answer_lang} answers need the optional language model (`ollama pull gemma3:4b`, about 3 GB), which "
+                   "isn't installed yet. Until then you can ask in Hindi, and answers come back in English.")
 
     with st.expander("Model"):
         model = st.selectbox("Model", fb.MODELS)
@@ -911,6 +915,8 @@ def show_answer(res: dict, t: int) -> None:
             if 1 <= i <= len(w["sources"]):
                 return f"<a class='cite' href='{html.escape(w['sources'][i-1]['url'])}' target='_blank'><sup class='cite'>W{i}</sup></a>"
             return ""
+        for n in res.get("notes", []):
+            st.caption("🌐 " + n)
         txt = res.get("translated") or w["answer"]
         body = re.sub(r"\[W(\d)\]", wtag, html.escape(txt)).replace("\n", "<br>")
         st.markdown(f"<div class='card webans'><h4>🌐 Online answer · from the web, not the offline library</h4>"

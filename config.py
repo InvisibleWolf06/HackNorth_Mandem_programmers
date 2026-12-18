@@ -41,6 +41,8 @@ SYNONYMS = {
     "svalbard": "Spitsbergen",            # the 1920 treaty calls the archipelago Spitsbergen
     "generator": "engine",
     "motorised": "motor traffic",
+    "mining": "mineral resource activities",   # the Madrid Protocol never says "mining"
+    " mine ": "mineral resource activities",
 }
 TOP_K = 5                               # passages returned (shown as sources)
 SEND_K = 4                              # passages sent to the LLM

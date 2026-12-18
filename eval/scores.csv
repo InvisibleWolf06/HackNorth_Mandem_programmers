@@ -41,3 +41,4 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-18 10:10,title headers in index,real,24/25,5/5,3.65,10.35,0
 2026-12-18 10:16,per-article passages + title headers,real,24/25,5/5,2.69,9.88,0
 2026-12-18 10:18,per-article passages (min 12 words) + title headers,real,25/25,5/5,2.4,10.18,0
+2026-12-18 10:45,mining synonym + web answer cleanup,real,25/25,5/5,2.87,12.28,0

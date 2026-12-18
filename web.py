@@ -165,6 +165,42 @@ def search(question: str, n: int = 4, timeout: float = 12.0, llm=None, model: st
         return None
 
 
+def tidy(text: str, pages: list) -> str:
+    """Clean a small model's web answer: fix slipped tags ([V1], [w 1], (W1), a bare "W1" -> [W1]), drop a page title
+    echoed in front of a sentence ("Vellore Institute of Technology: ..."), drop sentences that repeat an earlier one,
+    and put each sentence's tags at its end."""
+    text = re.sub(r"[\[(]\s*[A-Za-z]{0,3}\s*(\d)\s*[\])]", r"[W\1]", text)
+    text = re.sub(r"(^|(?<=[.!?]\s))W(\d)\b\s*", r"\1[W\2] ", text)
+    for p in pages:
+        text = re.sub(r"(?:(?<=^)|(?<=[.!?\]]\s))" + re.escape(p["title"]) + r"\s*:\s*", "", text)
+    # sentences end at . ! ? after a lowercase letter, digit or bracket ("J. K. Rowling" stays whole)
+    raw = re.split(r"(?<=[a-z0-9)\]%][.!?])\s+", text.strip())
+    sents: list[list] = []           # [body, [tags]]
+    for piece in raw:
+        lead = re.match(r"^((?:\[W\d\]\s*)+)", piece)
+        tags = re.findall(r"\[W\d\]", piece)
+        body = re.sub(r"\s*\[W\d\]\s*", " ", piece).strip()
+        if lead and sents and not sents[-1][1]:          # "...India. [W1] Next" : the tag closes the previous sentence
+            lt = re.findall(r"\[W\d\]", lead.group(1))
+            sents[-1][1] += lt
+            tags = tags[len(lt):]
+        if not re.search(r"[A-Za-z0-9]", body):
+            if sents:
+                sents[-1][1] += tags
+            continue
+        sents.append([body, tags])
+    out, seen = [], []
+    for body, tags in sents:
+        k = " ".join(re.sub(r"[^a-z0-9 ]", "", body.lower()).split())
+        if any(k in s_ or s_ in k for s_ in seen):
+            continue
+        seen.append(k)
+        m = re.match(r"^(.*?)([.!?]*)$", body, re.S)
+        tg = "".join(dict.fromkeys(tags))
+        out.append(m.group(1).rstrip() + (" " + tg if tg else "") + (m.group(2) or "."))
+    return " ".join(out).strip()
+
+
 def answer(question: str, llm, model: str | None = None) -> dict | None:
     """Answer from the web with [W#] citations. llm(prompt, model, **opts) is agent._llm.
     Returns {"answer", "sources", "refused", "seconds"} or None when the web isn't usable."""
@@ -194,6 +230,7 @@ def answer(question: str, llm, model: str | None = None) -> dict | None:
                        "Otherwise reply exactly: Not found on the web.", model, num_predict=120)
         except Exception:  # noqa: BLE001
             break
+    text = tidy(text, pages)
     refused = "not found on the web" in text.lower() or len(text.split()) < 3
     if not refused and not re.search(r"\[W\d\]", text):
         text = text.rstrip() + " [W1]"      # the model forgot the tag: it answered from the top page

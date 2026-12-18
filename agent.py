@@ -66,6 +66,8 @@ def _translator() -> str | None:
 TRANSLATOR = _translator()
 # Without a multilingual model the 3B chat model's Indian-language output is unreadable: read, but answer in English.
 EXPERIMENTAL = set() if TRANSLATOR else {"Tamil", "Hindi", "Telugu"}
+LANG_NOTE = ("{lang} answers need the optional language model, which isn't installed on this laptop yet. The small "
+             "offline model can't write {lang} reliably, so here is the answer in English.")
 
 EXAMPLES = [
     "Can I take rock samples home from Svalbard and from Antarctica?",
@@ -547,7 +549,9 @@ def web_turn(question: str, model: str | None, step, reply_lang: str | None, fal
     if not w or w["refused"]:
         return fallback if not w else dict(fallback, text=fallback.get("text", "") +
                                            "\n\n*I also searched the web (online) and found nothing clear.*")
-    out = {"kind": "web", "searched": question, "web": w, "text": w["answer"], "lang": None}
+    out = {"kind": "web", "searched": question, "web": w, "text": w["answer"], "lang": None, "notes": []}
+    if reply_lang in EXPERIMENTAL:
+        out["notes"].append(LANG_NOTE.format(lang=reply_lang))
     if reply_lang and reply_lang not in EXPERIMENTAL:
         try:
             out["translated"] = from_english(w["answer"].replace("[W", "[Web, p."), reply_lang, model).replace("[Web, p.", "[W")
@@ -674,8 +678,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                             reply_lang, model)})
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if reply_lang in EXPERIMENTAL and not r["refused"] and lang != reply_lang:
-        notes.append(f"Answers in {reply_lang} need the optional multilingual model (not installed yet), "
-                     "so here it is in English.")
+        notes.append(LANG_NOTE.format(lang=reply_lang))
     if reply_lang and not r["refused"] and reply_lang not in EXPERIMENTAL:
         try:
             step(f"Writing the answer in {reply_lang}…")

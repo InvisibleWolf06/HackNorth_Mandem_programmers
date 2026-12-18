@@ -512,6 +512,32 @@ def run_tasks(question: str, threshold: float | None, model: str | None, safety:
     return merged, trace
 
 
+def web_turn(question: str, model: str | None, step, reply_lang: str | None, fallback: dict) -> dict:
+    """Online: answer from the web, clearly labelled. Offline or on any failure: the offline reply (fallback)."""
+    try:
+        import web
+        if not (WEB_ON and web.online()):
+            return fallback
+        step("Online: the library doesn't cover this, so I'm searching the web…")
+        w = web.answer(question, _llm, model)
+    except Exception:  # noqa: BLE001
+        return fallback
+    if not w or w["refused"]:
+        return fallback if not w else dict(fallback, text=fallback.get("text", "") +
+                                           "\n\n*I also searched the web (online) and found nothing clear.*")
+    out = {"kind": "web", "searched": question, "web": w, "text": w["answer"], "lang": None}
+    if reply_lang and reply_lang not in EXPERIMENTAL:
+        try:
+            out["translated"] = from_english(w["answer"].replace("[W", "[Web, p."), reply_lang, model).replace("[Web, p.", "[W")
+            out["lang"] = reply_lang
+        except Exception:  # noqa: BLE001
+            pass
+    return out
+
+
+WEB_ON = True          # the sidebar toggle sets this
+
+
 def respond(message: str, history: list | None = None, threshold: float | None = None,
             model: str | None = None, safety: bool = True, on_step=None, answer_lang: str | None = None,
             focus: str | None = None) -> dict:
@@ -589,8 +615,9 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     if OFFENSIVE.search(english) or (not follow and not doc and not on_topic(topic or english, model)):
         step("Checking whether the library covers this…")
         no = POLITE_NO if not user_docs() else POLITE_NO.replace("the camp generator.", "the camp generator, plus the files you added.")
-        return {"kind": "chat", "searched": None, "offtopic": True, "text": say(no, reply_lang, model),
-                "suggest": EXAMPLES[:3]}
+        off = {"kind": "chat", "searched": None, "offtopic": True, "text": say(no, reply_lang, model),
+               "suggest": EXAMPLES[:3]}
+        return off if OFFENSIVE.search(english) else web_turn(english, model, step, reply_lang, off)
     if follow:
         step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
@@ -617,11 +644,11 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     if r["refused"] and not polar:          # e.g. "what's the weather in Delhi": not a library question at all
         r = dict(r, gated=True)
     if r["refused"] and r.get("gated"):    # nothing in the library is close: a polite, specific no, without sources
-        return {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
+        return web_turn(searched, model, step, reply_lang, {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
                 "text": say("Sorry, I couldn't find that in the library, so I won't guess. I only answer from the "
                             "documents and files on this laptop. Try asking about Antarctic or Svalbard rules, permits, "
                             "field safety or the generator" + (", or about a file you added." if user_docs() else "."),
-                            reply_lang, model)}
+                            reply_lang, model)})
     out = {"kind": "answer", "r": r, "searched": searched, "notes": notes, "lang": lang}
     if reply_lang in EXPERIMENTAL and not r["refused"] and lang != reply_lang:
         notes.append(f"Answers in {reply_lang} need the optional multilingual model (not installed yet), "

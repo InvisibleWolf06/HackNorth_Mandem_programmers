@@ -53,3 +53,7 @@ SAFETY_WORDS = [
 ]
 SAFETY_NOTE = "Follow your station's emergency plan and contact your doctor or base."
 REFUSAL = "Not in the library."
+
+# Hybrid mode: when the laptop is online, questions the library can't answer are looked up on the web
+# (web.py), labelled as web sources. Offline it uses the library only. FIELDBOOK_ONLINE=0 switches it off.
+ONLINE_AGENT = _env("ONLINE", True, bool)

@@ -37,3 +37,4 @@ time,label,mode,correct,refusals,avg_seconds,max_seconds,skipped
 2026-12-17 23:28,"precision rule, no example",real,23/25,5/5,1.46,6.11,0
 2026-12-17 23:36,meta questions,real,23/25,5/5,3.54,12.67,0
 2026-12-18 09:24,agent loop (engine unchanged),real,23/25,5/5,5.96,64.72,0
+2026-12-18 09:44,hybrid mode added,real,23/25,5/5,3.24,11.52,0

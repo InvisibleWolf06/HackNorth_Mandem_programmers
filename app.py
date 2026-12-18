@@ -597,6 +597,10 @@ section[data-testid=stSidebar] {{ border-right:1px solid var(--border); }}
  "[data-testid=stAppScrollToBottomContainer] { overflow:hidden !important; }"
  "[data-testid=stBottom] { height:84px; } [data-testid=stBottom] > div { padding-top:.6rem !important; }"
  "[data-testid=stChatMessage] { animation:fadein .35s ease both; }"
+ ".card.webans { border:1px solid rgba(56,189,248,.45) !important; background:linear-gradient(135deg, rgba(56,189,248,.10), rgba(124,58,237,.08)) !important; }"
+ ".card.webans h4 { color:#7dd3fc !important; } .webnote { font-size:.78rem; opacity:.75; margin-top:.6rem; }"
+ ".weblink { display:inline-block; margin:.2rem .4rem .2rem 0; padding:.25rem .7rem; border-radius:999px; font-size:.8rem;"
+ " border:1px solid rgba(56,189,248,.4); color:#7dd3fc !important; text-decoration:none; }"
  "[data-testid=stBottom] > div { background:linear-gradient(180deg, transparent, " + t['bg'] + " 38%) !important; padding-top:1.6rem; }"
  ".greet { padding-top:.8rem !important; } .greet h3 { margin-bottom:.5rem !important; }"
 ) if t.get('nebula') else ""}
@@ -677,6 +681,11 @@ with st.sidebar:
         dim = st.slider("Dimmer (dark tents)", 0, 70, 0, 5, format="%d%%") / 100
     SS.setdefault("safety_on", True)
     safety = st.toggle("Safety first", key="safety_on", help="Puts warnings in a red box at the top of the answer.")
+    import config as _cfg
+    import agent
+    agent.WEB_ON = st.toggle("Use the web when online", value=_cfg.ONLINE_AGENT, key="web_on",
+                             help="Hybrid mode. Online: questions the library doesn't cover are looked up on the web and "
+                                  "labelled as web answers. Offline: documents only. Switches by itself.")
     LANGS = {"Same as my question": None, "English (US · UK · Australia · India)": "English",
              "Español (Argentina · Chile)": "Spanish", "Русский (Russia)": "Russian", "中文 普通话 (China)": "Chinese",
              "Français (France)": "French", "Italiano (Italy)": "Italian", "हिन्दी (India)": "Hindi"}
@@ -895,6 +904,23 @@ def run_chips(res: dict) -> str:
 
 
 def show_answer(res: dict, t: int) -> None:
+    if res["kind"] == "web":
+        w = res["web"]
+        def wtag(m):
+            i = int(m.group(1))
+            if 1 <= i <= len(w["sources"]):
+                return f"<a class='cite' href='{html.escape(w['sources'][i-1]['url'])}' target='_blank'><sup class='cite'>W{i}</sup></a>"
+            return ""
+        txt = res.get("translated") or w["answer"]
+        body = re.sub(r"\[W(\d)\]", wtag, html.escape(txt)).replace("\n", "<br>")
+        st.markdown(f"<div class='card webans'><h4>🌐 Online answer · from the web, not the offline library</h4>"
+                    f"<div class='body'>{body}</div>"
+                    f"<p class='webnote'>Hybrid mode: the library on this laptop doesn't cover this, and the laptop is online, "
+                    f"so I looked it up on the web ({len(w['sources'])} pages, {w['seconds']:.1f} s) and answered from those pages "
+                    f"only. Check the links. Offline, I'd have said it isn't in the library.</p></div>", unsafe_allow_html=True)
+        st.markdown("".join(f"<a class='weblink' href='{html.escape(p_['url'])}' target='_blank'>W{i} · {html.escape(p_['title'])}</a>"
+                            for i, p_ in enumerate(w["sources"], 1)), unsafe_allow_html=True)
+        return
     if res["kind"] == "chat":
         st.markdown(res["text"])
         if res.get("suggest"):
@@ -1154,9 +1180,25 @@ st.markdown(
             "ok" if is_online else "",
             f"Sources last checked {when_}. Answers always come from the local copies.")
     + gauge("Last sync", when_)
-    + gauge("Data", "LOCAL ONLY")
+    + (gauge("Mode", "HYBRID · WEB + DOCS", "ok", "Online: the library first, the web for anything it doesn't cover.")
+       if (is_online and agent.WEB_ON and not fb.fake_mode()) else
+       gauge("Mode", "OFFLINE · DOCS", "", "Answers come only from the documents on this laptop."))
     + ("<div class='gauge bad'><small>Mode</small><b>TEST</b></div>" if fb.fake_mode() else "")
     + "</div></div>", unsafe_allow_html=True)
+
+
+@st.fragment(run_every=5)
+def _watch_link() -> None:
+    import web as _web
+    now_ = _web.online()
+    if SS.get("link_was") is None:
+        SS.link_was = now_
+    elif now_ != SS.link_was:
+        SS.link_was = now_
+        st.rerun(scope="app")
+
+
+_watch_link()
 if not S_["ollama"] and not fb.fake_mode():
     st.error("The local model isn't running. Start the **Ollama** app, then ask again.")
 

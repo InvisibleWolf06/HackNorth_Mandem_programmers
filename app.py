@@ -1187,6 +1187,70 @@ st.markdown(
     + "</div></div>", unsafe_allow_html=True)
 
 
+def open_eval() -> None:
+    SS.show_eval = True
+
+
+@st.dialog("Accuracy report · the 30-question test", width="large")
+def eval_report() -> None:
+    import pandas as pd
+    from pathlib import Path as _P
+    base = _P(__file__).parent / "eval"
+    try:
+        r = pd.read_csv(base / "results.csv")
+        hist = pd.read_csv(base / "scores.csv")
+    except Exception as e:  # noqa: BLE001
+        st.error(f"No test results yet ({e}). Run: python eval.py")
+        return
+    ans = r[r.expected == "answer"]
+    ref = r[r.expected != "answer"]
+    ok_ans = int((ans.verdict == "CORRECT").sum())
+    ok_ref = int((ref.verdict == "CORRECT REFUSAL").sum())
+    right_doc = int(ans.verdict.isin(["CORRECT", "WRONG PAGE"]).sum())
+    last = hist.iloc[-1]
+    st.caption(f"Last run: {last['time']} · “{last['label']}” · the offline library engine, the same one the app uses. "
+               "A question counts as correct only if the answer cites the right document within one page of the right page. "
+               "The 5 trick questions are not in the library: a guess counts as wrong.")
+    c = st.columns(5)
+    c[0].metric("Overall", f"{(ok_ans + ok_ref) / len(r):.0%}", f"{ok_ans + ok_ref}/{len(r)} questions", delta_color="off", delta_arrow="off")
+    c[1].metric("Answer accuracy", f"{ok_ans / len(ans):.0%}", f"{ok_ans}/{len(ans)} right doc + page", delta_color="off", delta_arrow="off")
+    c[2].metric("Right document", f"{right_doc / len(ans):.0%}", f"{right_doc}/{len(ans)}", delta_color="off", delta_arrow="off")
+    c[3].metric("Refused trick Qs", f"{ok_ref / len(ref):.0%}", f"{ok_ref}/{len(ref)} · 0 made up", delta_color="off", delta_arrow="off")
+    c[4].metric("Median time", f"{r.seconds.median():.1f} s", f"mean {r.seconds.mean():.1f} s", delta_color="off", delta_arrow="off")
+
+    show = st.segmented_control("Show", ["All", "Passed", "Missed", "Trick questions"], default="All", key="ev_f")
+    view = r
+    if show == "Passed":
+        view = r[r.verdict.isin(["CORRECT", "CORRECT REFUSAL"])]
+    elif show == "Missed":
+        view = r[~r.verdict.isin(["CORRECT", "CORRECT REFUSAL"])]
+    elif show == "Trick questions":
+        view = ref
+    tbl = pd.DataFrame({
+        "#": view.id,
+        "Result": ["✅ " + v.title() if v in ("CORRECT", "CORRECT REFUSAL") else "❌ " + v.title() for v in view.verdict],
+        "Question": view.question,
+        "Expected": [("Refuse" if e != "answer" else f"{d}, p.{str(p).replace(';', '/')}")
+                     for e, d, p in zip(view.expected, view.gold_doc, view.gold_page)],
+        "Fieldbook cited": [("Refused" if rf else "; ".join(dict.fromkeys(str(ct).split("; "))))
+                            for rf, ct in zip(view.refused, view.cited)],
+        "Match": view.best.round(2),
+        "Seconds": view.seconds,
+    })
+    st.dataframe(tbl, hide_index=True, width="stretch", height=330,
+                 column_config={"Question": st.column_config.TextColumn(width="large"),
+                                "Match": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.2f")})
+    with st.expander("Read every answer in full"):
+        for _, x in view.iterrows():
+            st.markdown(f"**{x.id}. {x.question}** · {x.verdict.title()}")
+            st.caption(str(x.answer)[:900])
+    with st.expander("Every test run so far"):
+        st.dataframe(hist.iloc[::-1], hide_index=True, width="stretch")
+    st.caption("Re-run it yourself: `.\\.venv\\Scripts\\python.exe eval.py --label \"my run\"` (about 2 minutes). "
+               "With the web on, the app can also answer trick questions from the web, clearly labelled; this test "
+               "measures the offline library, which must refuse them.")
+
+
 @st.fragment(run_every=5)
 def _watch_link() -> None:
     import web as _web
@@ -1228,8 +1292,11 @@ with rail:
                                           ("ri_safe", "🛡️" if SS.get("safety_on", True) else "⚠️",
                                            "Safety first: " + ("on" if SS.get("safety_on", True) else "off") + " (tap to switch)",
                                            flip_safety),
+                                          ("ri_eval", "📊", "Accuracy report: the 30 test questions and how it did", open_eval),
                                           ("ri_help", "?", "What can Fieldbook do?", show_help)):
                 st.button(ico_, key=key_, help=tip_, on_click=fn_)
+        if SS.pop("show_eval", False):
+            eval_report()
         asked = [(t, x) for t, x in enumerate(SS.chat) if x["role"] == "user"]
         st.markdown("<div class='rail'><div class='rh'>Today</div></div>", unsafe_allow_html=True)
         if not asked:

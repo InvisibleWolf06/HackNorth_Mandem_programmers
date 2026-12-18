@@ -372,6 +372,146 @@ def say(text: str, lang: str | None, model: str | None) -> str:
         return text
 
 
+# ---------------------------------------------------------------- the autonomous loop: plan -> act -> observe -> retry
+# The agent plans its own sub-tasks, picks a local tool for each, judges what comes back and retries when the
+# evidence is weak, then assembles one cited answer. Every guarantee stays: each sub-answer still goes through the
+# evidence gate and the citation check, and the loop is bounded (at most 3 sub-tasks, 1 retry each).
+COMPOUND = re.compile(r"\?\s+\S|[,;]?\s+\b(and|also|plus|then|as well as)\s+(what|how|can|could|is|are|do|does|should|"
+                      r"when|where|who|which|why|must|may)\b", re.I)
+MAX_TASKS, MAX_RETRIES = 3, 1
+
+
+def plan(question: str, model: str | None = None) -> list[str]:
+    """Split a compound question into standalone sub-questions (1 to 3). Simple questions stay as one task."""
+    if not COMPOUND.search(question) or len(question.split()) < 8:
+        return [question]
+    parts: list[str] = []
+    try:
+        out = _llm("Split this question into the separate questions it contains, at most 3. Each must be a complete, "
+                   "standalone question that keeps the place and subject from the original. One question per line, "
+                   "nothing else.\n\nQuestion: " + question, model, num_predict=120)
+        for line in out.splitlines():
+            q = re.sub(r"^\s*(\d+[.)]|[-*•])\s*", "", line).strip().strip('"')
+            if len(q.split()) >= 4:
+                parts.append(q if q.endswith("?") else q + "?")
+    except Exception:  # noqa: BLE001  the planner is optional: fall back to a plain split
+        parts = []
+    if not 2 <= len(parts) <= MAX_TASKS:
+        m = COMPOUND.search(question)
+        a, b = question[:m.start()].strip(" ,;?") + "?", question[m.start():].strip(" ,;?")
+        b = re.sub(r"^(and|also|plus|then|as well as)\s+", "", b, flags=re.I) + "?"
+        parts = [a, standalone(b, a, model)] if len(a.split()) >= 3 and len(b.split()) >= 2 else [question]
+    seen, out_ = set(), []
+    for q in parts:
+        if q.lower() not in seen:
+            seen.add(q.lower())
+            out_.append(q)
+    return out_[:MAX_TASKS]
+
+
+def sharpen(question: str, r: dict, model: str | None = None) -> str:
+    """Tool: rewrite a question in the formal words a treaty or field manual would use, guided by the closest pages."""
+    near = "; ".join(dict.fromkeys(h["doc"] for h in (r.get("hits") or [])[:3]))
+    try:
+        out = _llm("Rewrite this question for searching treaties, laws and field manuals: use their formal terms "
+                   "(e.g. 'mineral resource activities' for mining, 'take or harmful interference' for disturbing "
+                   "animals), keep every place name, and keep it one question under 25 words. "
+                   + (f"The closest documents were: {near}. " if near else "")
+                   + "Reply with the question only.\n\nQuestion: " + question, model, num_predict=60)
+        q = out.strip().strip('"').splitlines()[0].strip() if out.strip() else ""
+    except Exception:  # noqa: BLE001
+        return ""
+    return q if len(q.split()) >= 4 and q.lower() != question.lower() else ""
+
+
+def _weak(r: dict, threshold: float) -> str:
+    """Observe: why this result isn't good enough yet ('' if it is)."""
+    best = float(r.get("best") or 0)
+    if r.get("refused") and r.get("gated"):
+        return "near miss" if best >= threshold - 0.12 else ""
+    if r.get("refused"):
+        return "pages on topic but no answer"
+    if not r.get("citations"):
+        return "answer without citations"
+    return ""
+
+
+def run_tasks(question: str, threshold: float | None, model: str | None, safety: bool, only_doc,
+              step) -> tuple[dict, list]:
+    """Plan, act, observe, retry, combine. Returns (engine result, agent trace)."""
+    th = fb.DEFAULT_THRESHOLD if threshold is None else threshold
+    trace = []
+    t0 = time.time()
+    tasks = plan(question) if not only_doc else [question]
+    if len(tasks) > 1:
+        step(f"Planned {len(tasks)} sub-tasks: " + " · ".join(tasks))
+        trace.append(("list-checks", f"Planned {len(tasks)} sub-tasks",
+                      "The question asks several things, so I split it and will answer each from the library: "
+                      + " ".join(f"({i}) {q}" for i, q in enumerate(tasks, 1)), round(time.time() - t0, 2), "acc"))
+    results = []
+    for i, q in enumerate(tasks, 1):
+        tag = f"Task {i}/{len(tasks)}: " if len(tasks) > 1 else ""
+        step(f"{tag}searching {len(fb.loaded_docs())} documents, checking the evidence, writing a cited answer…")
+        t1 = time.time()
+        r = fb.ask(q, threshold=threshold, model=model, safety=safety, only_doc=only_doc)
+        if len(tasks) > 1:
+            trace.append(("search", f"{tag}search_library",
+                          f"<i>{q}</i> → best match {float(r['best'] or 0):.2f}"
+                          + (", refused" if r["refused"] else f", {len(r['citations'])} citations"),
+                          round(time.time() - t1, 2), "bad" if r["refused"] else "ok"))
+        for _ in range(MAX_RETRIES):
+            why = _weak(r, th)
+            if not why:
+                break
+            step(f"{tag}the evidence was weak ({why}), so I'm rephrasing and searching again…")
+            t2 = time.time()
+            q2 = sharpen(q, r, model)
+            if not q2:
+                trace.append(("refresh-cw", f"{tag}Observed: {why}", "Couldn't find a better phrasing, kept the result.",
+                              None, "bad"))
+                break
+            r2 = fb.ask(q2, threshold=threshold, model=model, safety=safety, only_doc=only_doc)
+            better = (r["refused"] and not r2["refused"]) or \
+                     (not r2["refused"] and len(r2["citations"]) > len(r["citations"]))
+            trace.append(("refresh-cw", f"{tag}Observed: {why} → retried",
+                          f"Rephrased as <i>{q2}</i> → best match {float(r2['best'] or 0):.2f}"
+                          + (", refused" if r2["refused"] else f", {len(r2['citations'])} citations")
+                          + (". Kept the new answer." if better else ". The first result stays."),
+                          round(time.time() - t2, 2), "ok" if better else "bad"))
+            if better:
+                r = r2
+        results.append((q, r))
+
+    if len(results) == 1:
+        return results[0][1], trace
+    good = [(q, r) for q, r in results if not r["refused"]]
+    if not good:
+        return results[0][1], trace
+    parts, hits, seen = [], [], set()
+    for q, r in results:
+        parts.append(f"**{q}**\n\n" + (r["answer"].replace(fb.SAFETY_LINE, "").strip() if not r["refused"]
+                                        else "Not in the library: none of the documents answers this part."))
+        for h in r["hits"]:
+            k = (h["doc"], h["page"], h["text"][:60])
+            if k not in seen:
+                seen.add(k)
+                hits.append(h)
+    answer = "\n\n".join(parts)
+    if any(fb.SAFETY_LINE in r["answer"] for _, r in good):
+        answer += "\n\n" + fb.SAFETY_LINE
+    base = good[0][1]
+    merged = dict(base, answer=answer, refused=False, gated=False, hits=hits,
+                  best=max(float(r["best"] or 0) for _, r in good),
+                  citations=fb.citations(answer), conflict=next((r["conflict"] for _, r in good if r["conflict"]), None),
+                  tokens=sum(int(r.get("tokens") or 0) for _, r in results),
+                  timing={k: round(sum(float((r.get("timing") or {}).get(k) or 0) for _, r in results), 2)
+                          for k in ("retrieve", "generate", "verify")})
+    trace.append(("layers", "Combined the results",
+                  f"{len(good)} of {len(results)} sub-tasks answered; {len(merged['citations'])} citations kept, "
+                  "each still tied to a page that was retrieved.", None, "ok"))
+    return merged, trace
+
+
 def respond(message: str, history: list | None = None, threshold: float | None = None,
             model: str | None = None, safety: bool = True, on_step=None, answer_lang: str | None = None,
             focus: str | None = None) -> dict:
@@ -460,9 +600,9 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     if key in _CACHE:
         r = dict(_CACHE[key], seconds=0.0, cached=True)
     else:
-        step(f"Searching {len(fb.loaded_docs())} documents, checking the evidence, writing a cited answer…")
         t0 = time.time()
-        r = fb.ask(searched, threshold=threshold, model=model, safety=safety, only_doc=doc if doc in user_docs() else None)
+        r, trace = run_tasks(searched, threshold, model, safety, doc if doc in user_docs() else None, step)
+        r = dict(r, agent_trace=trace)
         r["seconds"] = round(time.time() - t0, 2)
         _CACHE[key] = r
 

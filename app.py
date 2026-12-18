@@ -835,6 +835,8 @@ def agent_steps(res: dict) -> list[tuple]:
         steps.append(("clock", "Reused an earlier answer", "Asked before in this session, so it came straight from the cache.",
                       None, "ok"))
         return steps
+    for st8 in r.get("agent_trace") or []:          # the agent's own plan / retries / combine steps
+        steps.append(st8)
     top = r["hits"][0] if r["hits"] else None
     where = f" Top match: {html.escape(top['doc'])}, {loc(top['doc'], top['page'])} ({top['score']:.2f})." if top else ""
     steps.append(("search", "Retrieved evidence",

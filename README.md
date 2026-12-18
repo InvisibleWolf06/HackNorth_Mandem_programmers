@@ -84,7 +84,7 @@ Measured on 17 Dec 2026 on the team laptop (RTX 3050, Qwen2.5 3B via Ollama, Wi-
 | chunk 500 + gate 0.55 | 19/20 | 5/5 | 1 | 1.8 |
 | chunk 500 + gate 0.72 | 19/20 | 5/5 | 1 | 1.3 |
 
-**Shipped setting:** 500-token chunks, dense search with nomic-embed-text, refusal gate at 0.60. On the original 25 questions: **19/20 correct, 5/5 refusals, 1.3 s per answer.** On the full 30-question set through the chat agent: **23/25 correct, 5/5 refusals, about 3.5 s per answer** (the extra time is the follow-up and spelling layer).
+**Shipped setting:** 500-token chunks, dense search with nomic-embed-text, refusal gate at 0.60. On the original 25 questions: **19/20 correct, 5/5 refusals, 1.3 s per answer.** On the full 30-question set (18 Dec 2026): **30/30 with the right source cited (25/25 answers on the right document and page, 5/5 trick questions refused), about 2.9 s per answer.** The test checks the cited page, not the wording, and the team wrote the questions. What got it from 23/25 to 25/25: every passage is indexed with its document's title, treaties and laws are split into one passage per article (an article cut by a page break is finished from the next page), and the duplicate French pages of the 1920 treaty are left out. A flat "No" to a yes/no question is double-checked against the cited passages. Full table: `eval/TEST_RESULTS.md` and `Fieldbook_Test_Results.pdf`.
 
 What the table shows:
 - The plain model cannot cite a page, so none of its answers count. It also invented an answer to one out-of-library question.

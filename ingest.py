@@ -95,6 +95,7 @@ def chunk_words(words, size=CHUNK_WORDS, overlap=OVERLAP_WORDS):
 # A heading that starts a legal article: "ARTICLE 11", or "Article 9." / "Article I" right after a sentence ends.
 # Cross-references inside a sentence ("as set out in Article 1") are not headings and are left alone.
 ARTICLE_RE = re.compile(r"(?=\bARTICLE\s+(?:\d+|[IVXL]+)\b)|(?<=[.:;]\s)(?=Article\s+(?:\d+|[IVXL]+)\b)")
+CONTINUE_MAX = 120   # words taken from the next page to finish an article cut by a page break
 MIN_PART = 12      # a fragment shorter than this (a bare heading) joins its neighbour
 
 _EN = set("the of and to in is that for be by with shall any or which this are as on not".split())
@@ -145,7 +146,15 @@ def read_pdf(path: Path):
             # short page (manual steps often run over a page break): add the start of the next page,
             # the citation still points at this page
             words += pages[i].split()[:SHORT_PAGE]
-        for part in split_articles(words):
+        parts = split_articles(words)
+        if (len(parts) > 1 and i < len(pages) and parts[-1] and not re.search(r"[.;:!?)\]]$", parts[-1][-1])
+                and not foreign_page(pages[i])):
+            # an article cut by the page break ("...they may carry" | "on there ... mining operations."):
+            # finish its sentence from the next page, so the rule isn't split in two halves that each make no sense
+            nxt = pages[i].split()
+            end = next((k for k, w in enumerate(nxt[:CONTINUE_MAX]) if re.search(r"[.;!?]$", w)), None)
+            parts[-1] = parts[-1] + nxt[:(end + 1) if end is not None else CONTINUE_MAX]
+        for part in parts:
             for chunk in chunk_words(part):
                 out.append((i, chunk))
     return out

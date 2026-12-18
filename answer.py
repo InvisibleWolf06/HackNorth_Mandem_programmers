@@ -22,6 +22,8 @@ SYSTEM = (
     "End every sentence with the source tag of the passage it comes from, copied exactly, "
     "for example [Antarctic Treaty 1959, p.3]. Never invent a tag or a page. "
     "Start with the direct answer: for a yes/no question say yes or no; otherwise give the rule or the steps. "
+    "Say no only if a passage prohibits it; if the passages only regulate it (rules, permits, taxes, conditions), "
+    "the answer is yes, under those conditions. "
     "Then give the key condition or exception. Never mention passage numbers. "
     "Use every passage that answers the question, each with its own tag; when a treaty or law states the rule, "
     "cite that article. "
@@ -239,6 +241,32 @@ def _clean_tags(text, passages):
 
 TAG_RE = re.compile(r"\[[^\[\]]+?, p\.\d+\]")
 
+_FORBID = re.compile(r"\b(prohibit\w*|forbid\w*|ban(ned|s)?|not (be )?(allowed|permitted)|(shall|may|must) not (?!exceed|be (less|more|greater|lower|higher))|"
+                     r"no person|is not to|illegal|unlawful|never)\b", re.I)
+_PLACE = {"svalbard", "antarctica", "antarctic", "arctic", "spitsbergen", "longyearbyen", "norway", "allowed",
+          "permitted", "legal", "possible", "ok", "okay", "go", "do", "get", "use", "take", "make", "bring",
+          "activities", "activity", "resource", "resources", "rules", "rule", "regulations"}
+
+
+def _unsupported_no(text, question, passages):
+    """True when the answer opens with a flat "No" but no passage has a sentence that both names what was asked
+    about and forbids it, e.g. "Is mining allowed in Svalbard?" answered "No" from mining *regulations*."""
+    if not re.match(r"\W*no\b", text, re.I):
+        return False
+    # only a plain yes/no question about one place: "rules for X" requests and Svalbard-vs-Antarctica questions
+    # have answers that differ per place, where a single "yes" would be wrong
+    if not re.match(r"\s*(is|are|can|may|do|does|am|should|could)\b", question, re.I) or len(regions_in(question)) > 1:
+        return False
+    keys = {w for w in _tokens(expand(question)) if w not in _PLACE and len(w) > 3}   # + the documents' own words
+    if not keys:
+        return False
+    stems = {k[:5] for k in keys}
+    for h in passages:
+        for sent in re.split(r"(?<=[.;:])\s+", h["text"]):
+            if _FORBID.search(sent) and any(w[:5] in stems for w in _tokens(sent)):
+                return False
+    return True
+
 
 def attribute(text, passages, min_overlap=3):
     """Every claim gets a source: a sentence the model left untagged gets the tag of the passage
@@ -306,8 +334,20 @@ def answer(question, model=None, threshold=None, use_gate=True, only_doc=None):
         model = config.FALLBACK_MODEL
         resp = ollama.chat(model=model, messages=msgs, options=opts)
     out["model"] = model
-    t_gen = time.time()
     text = resp["message"]["content"].strip()
+    if _unsupported_no(text, question, passages):
+        # verify: a flat "No" must rest on a passage that forbids the thing asked about. If none does, the passages
+        # only regulate it, so ask once more with that pointed out (small models read "regulations" as "banned").
+        msgs.append({"role": "assistant", "content": text})
+        msgs.append({"role": "user", "content": "Check your first sentence: none of the passages prohibits this; they "
+                     "set rules or conditions for it. Answer again: say whether it is allowed and under which "
+                     "rules, with the same kind of source tags."})
+        try:
+            text = ollama.chat(model=model, messages=msgs, options=opts)["message"]["content"].strip()
+            out["rechecked"] = True
+        except Exception:  # noqa: BLE001
+            pass
+    t_gen = time.time()
     said_refusal = config.REFUSAL.lower().rstrip(".") in text.lower()
     if said_refusal and (text.lower().startswith(config.REFUSAL.lower().rstrip(".")) or len(text) < 200):
         out.update(refused=True, confidence="red")

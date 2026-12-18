@@ -101,7 +101,7 @@ Open **Speak instead of typing**, record a question, and press **Read aloud** on
 ```
 It asks all 30 questions in `eval/questions.csv` (25 answerable, 5 deliberately not in the library) and prints one line per question, then a summary such as:
 
-`Correct 23/25 · refusals 5/5 · avg 2.61s`
+`Correct 25/25 · refusals 5/5 · avg 2.86s`
 
 - **Correct:** it answered *and* cited the right document within one page of the right page. Citing the wrong page counts as wrong.
 - **Refusals:** for the 5 trick questions it must say *Not in the library*. A guess counts as wrong.

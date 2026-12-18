@@ -596,6 +596,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
                         "Antarctica), a task (permits, samples, travel), a danger (frostbite, polar bears, crevasses), "
                         "the generator" + (f", or the file you added (**{focus}**)" if focus else "") + "?"}
 
+    asked = english          # as the person wrote it (in English): the web gets this, not the library-spelling fix
     codey = bool(doc and _is_code_doc(doc)) or bool(re.search(r"\w[_.(]\w|\(\)|[{};]", english))
     fixed = None if codey else fb.did_you_mean(english)
     if fixed:
@@ -617,7 +618,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
         no = POLITE_NO if not user_docs() else POLITE_NO.replace("the camp generator.", "the camp generator, plus the files you added.")
         off = {"kind": "chat", "searched": None, "offtopic": True, "text": say(no, reply_lang, model),
                "suggest": EXAMPLES[:3]}
-        return off if OFFENSIVE.search(english) else web_turn(english, model, step, reply_lang, off)
+        return off if OFFENSIVE.search(english) else web_turn(asked, model, step, reply_lang, off)
     if follow:
         step("Follow-up detected: rewriting it with the earlier question…")
         searched = standalone(english, prev, model)
@@ -644,7 +645,7 @@ def respond(message: str, history: list | None = None, threshold: float | None =
     if r["refused"] and not polar:          # e.g. "what's the weather in Delhi": not a library question at all
         r = dict(r, gated=True)
     if r["refused"] and r.get("gated"):    # nothing in the library is close: a polite, specific no, without sources
-        return web_turn(searched, model, step, reply_lang, {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
+        return web_turn(asked if not follow else searched, model, step, reply_lang, {"kind": "chat", "searched": searched, "offtopic": True, "suggest": EXAMPLES[:3],
                 "text": say("Sorry, I couldn't find that in the library, so I won't guess. I only answer from the "
                             "documents and files on this laptop. Try asking about Antarctic or Svalbard rules, permits, "
                             "field safety or the generator" + (", or about a file you added." if user_docs() else "."),
